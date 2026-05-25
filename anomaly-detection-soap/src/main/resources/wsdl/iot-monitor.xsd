@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           targetNamespace="http://iotmonitor.com/soap"
+           xmlns:tns="http://iotmonitor.com/soap"
+           elementFormDefault="qualified">
+
+  <!-- ── sendReading ─────────────────────────────────── -->
+  <xs:element name="sendReadingRequest">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="deviceId"   type="xs:string"/>
+        <xs:element name="sensorType" type="xs:string"/>
+        <xs:element name="value"      type="xs:double"/>
+        <xs:element name="unit"       type="xs:string"/>
+        <xs:element name="city"       type="xs:string"/>
+        <xs:element name="latitude"   type="xs:double"/>
+        <xs:element name="longitude"  type="xs:double"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+
+  <xs:element name="sendReadingResponse">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="readingId"  type="xs:string"/>
+        <xs:element name="status"     type="xs:string"/>
+        <xs:element name="isAnomaly"  type="xs:boolean"/>
+        <xs:element name="message"    type="xs:string"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+
+  <!-- ── getDeviceStatus ────────────────────────────── -->
+  <xs:element name="getDeviceStatusRequest">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="deviceId" type="xs:string"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+
+  <xs:element name="getDeviceStatusResponse">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="deviceId"    type="xs:string"/>
+        <xs:element name="lastValue"   type="xs:double"/>
+        <xs:element name="unit"        type="xs:string"/>
+        <xs:element name="sensorType"  type="xs:string"/>
+        <xs:element name="trend"       type="xs:string"/>
+        <xs:element name="lastUpdated" type="xs:string"/>
+        <xs:element name="status"      type="xs:string"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+
+  <!-- ── detectAnomaly ──────────────────────────────── -->
+  <xs:element name="detectAnomalyRequest">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="deviceId" type="xs:string"/>
+        <xs:element name="lastN"    type="xs:int"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+
+  <xs:element name="detectAnomalyResponse">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="isAnomaly"    type="xs:boolean"/>
+        <xs:element name="anomalyScore" type="xs:double"/>
+        <xs:element name="severity"     type="xs:string"/>
+        <xs:element name="message"      type="xs:string"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+
+  <!-- ── getAlerts ──────────────────────────────────── -->
+  <xs:element name="getAlertsRequest">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="city"     type="xs:string"/>
+        <xs:element name="fromDate" type="xs:string"/>
+        <xs:element name="toDate"   type="xs:string"/>
+        <xs:element name="severity" type="xs:string" minOccurs="0"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+
+  <xs:element name="getAlertsResponse">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="alerts" maxOccurs="unbounded" minOccurs="0">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="alertId"      type="xs:string"/>
+              <xs:element name="deviceId"     type="xs:string"/>
+              <xs:element name="severity"     type="xs:string"/>
+              <xs:element name="anomalyScore" type="xs:double"/>
+              <xs:element name="message"      type="xs:string"/>
+              <xs:element name="timestamp"    type="xs:string"/>
+              <xs:element name="resolved"     type="xs:boolean"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+
+  <!-- ── compareDevices ─────────────────────────────── -->
+  <xs:element name="compareDevicesRequest">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="deviceId1" type="xs:string"/>
+        <xs:element name="deviceId2" type="xs:string"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+
+  <xs:element name="compareDevicesResponse">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="device1Mean"       type="xs:double"/>
+        <xs:element name="device2Mean"       type="xs:double"/>
+        <xs:element name="device1StdDev"     type="xs:double"/>
+        <xs:element name="device2StdDev"     type="xs:double"/>
+        <xs:element name="correlation"       type="xs:double"/>
+        <xs:element name="moreStableDevice"  type="xs:string"/>
+        <xs:element name="recommendation"    type="xs:string"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+
+  <!-- ── generateReport ─────────────────────────────── -->
+  <xs:element name="generateReportRequest">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="city"       type="xs:string"/>
+        <xs:element name="fromDate"   type="xs:string"/>
+        <xs:element name="toDate"     type="xs:string"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+
+  <xs:element name="generateReportResponse">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="pdfBase64"    type="xs:string"/>
+        <xs:element name="fileName"     type="xs:string"/>
+        <xs:element name="generatedAt"  type="xs:string"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+
+  <!-- ── getPredictions ─────────────────────────────── -->
+  <xs:element name="getPredictionsRequest">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="city"         type="xs:string"/>
+        <xs:element name="latitude"     type="xs:double"/>
+        <xs:element name="longitude"    type="xs:double"/>
+        <xs:element name="horizonHours" type="xs:int"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+
+  <xs:element name="getPredictionsResponse">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="riskLevel"             type="xs:string"/>
+        <xs:element name="riskScore"             type="xs:double"/>
+        <xs:element name="pollutionPeakHour"     type="xs:string"/>
+        <xs:element name="pollutionPeakValue"    type="xs:double"/>
+        <xs:element name="anomalyProbability"    type="xs:double"/>
+        <xs:element name="earthquakeProbability" type="xs:double"/>
+        <xs:element name="forecastTemperature"   type="xs:double"/>
+        <xs:element name="forecastCondition"     type="xs:string"/>
+        <xs:element name="forecastHumidity"      type="xs:double"/>
+        <xs:element name="generatedAt"           type="xs:string"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+
+</xs:schema>
