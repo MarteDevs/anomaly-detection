@@ -1,0 +1,14 @@
+{
+    "configurations": [
+        {
+            "type": "java",
+            "name": "Spring Boot-AnomalyDetectionSoapApplication<anomaly-detection-soap>",
+            "request": "launch",
+            "cwd": "${workspaceFolder}",
+            "mainClass": "com.iotmonitor.soap.AnomalyDetectionSoapApplication",
+            "projectName": "anomaly-detection-soap",
+            "args": "",
+            "envFile": "${workspaceFolder}/.env"
+        }
+    ]
+}

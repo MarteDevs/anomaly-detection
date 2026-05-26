@@ -5,9 +5,9 @@ spring:
   application:
     name: anomaly-detection-soap
   datasource:
-    url: jdbc:postgresql://localhost:5432/iot_monitor_db
+    url: jdbc:postgresql://localhost:5433/iot_monitor_db
     username: postgres
-    password: tu_password
+    password: marte
     driver-class-name: org.postgresql.Driver
   jpa:
     hibernate:
