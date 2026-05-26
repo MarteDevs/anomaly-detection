@@ -11,6 +11,7 @@ import org.springframework.ws.server.endpoint.annotation.Endpoint;
 import org.springframework.ws.server.endpoint.annotation.PayloadRoot;
 import org.springframework.ws.server.endpoint.annotation.RequestPayload;
 import org.springframework.ws.server.endpoint.annotation.ResponsePayload;
+import java.util.List;
 
 @Endpoint
 public class IotMonitorEndpoint {
@@ -98,6 +99,52 @@ public class IotMonitorEndpoint {
         resp.setForecastCondition(result.getForecastCondition());
         resp.setForecastHumidity(result.getForecastHumidity());
         resp.setGeneratedAt(result.getGeneratedAt());
+        return resp;
+    }
+
+    @Autowired private com.iotmonitor.soap.client.UsgsClient usgsClient;
+
+    // ── Operation 8: getRecentEarthquakes ──
+    @PayloadRoot(namespace = NS, localPart = "getRecentEarthquakesRequest")
+    @ResponsePayload
+    public GetRecentEarthquakesResponse getRecentEarthquakes(
+            @RequestPayload GetRecentEarthquakesRequest req) {
+        
+        List<com.iotmonitor.soap.dto.EarthquakeData> list = usgsClient.getLast24Hours();
+        
+        GetRecentEarthquakesResponse resp = new GetRecentEarthquakesResponse();
+        for (com.iotmonitor.soap.dto.EarthquakeData eq : list) {
+            GetRecentEarthquakesResponse.EarthquakeInfo info = new GetRecentEarthquakesResponse.EarthquakeInfo();
+            info.setMagnitude(eq.getMagnitude());
+            info.setPlace(eq.getPlace());
+            info.setTime(eq.getTime().toString());
+            info.setLatitude(eq.getLatitude());
+            info.setLongitude(eq.getLongitude());
+            info.setDepth(eq.getDepth());
+            resp.getEarthquakes().add(info);
+        }
+        return resp;
+    }
+
+    // ── Operation 9: getEarthquakesByYear ──
+    @PayloadRoot(namespace = NS, localPart = "getEarthquakesByYearRequest")
+    @ResponsePayload
+    public GetEarthquakesByYearResponse getEarthquakesByYear(
+            @RequestPayload GetEarthquakesByYearRequest req) {
+        
+        List<com.iotmonitor.soap.dto.EarthquakeData> list = usgsClient.getEarthquakesByYear(req.getYear(), req.getMinMagnitude());
+        
+        GetEarthquakesByYearResponse resp = new GetEarthquakesByYearResponse();
+        for (com.iotmonitor.soap.dto.EarthquakeData eq : list) {
+            GetEarthquakesByYearResponse.EarthquakeInfo info = new GetEarthquakesByYearResponse.EarthquakeInfo();
+            info.setMagnitude(eq.getMagnitude());
+            info.setPlace(eq.getPlace());
+            info.setTime(eq.getTime().toString());
+            info.setLatitude(eq.getLatitude());
+            info.setLongitude(eq.getLongitude());
+            info.setDepth(eq.getDepth());
+            resp.getEarthquakes().add(info);
+        }
         return resp;
     }
 }

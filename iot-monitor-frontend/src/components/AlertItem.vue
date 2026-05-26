@@ -1,7 +1,9 @@
 <template>
   <div class="alert-item" :class="`alert-${alert.severity.toLowerCase()}`">
     <div class="alert-left">
-      <span class="alert-icon">{{ icon }}</span>
+      <div class="alert-icon-wrapper">
+        <component :is="alertIcon" :size="18" class="alert-icon-svg" />
+      </div>
       <div class="alert-info">
         <div class="alert-device">{{ alert.deviceId }}</div>
         <div class="alert-msg">{{ alert.message }}</div>
@@ -11,7 +13,10 @@
     <div class="alert-right">
       <AlertBadge :severity="alert.severity" />
       <div class="alert-score">Score: {{ alert.anomalyScore?.toFixed(3) }}</div>
-      <button class="resolve-btn" @click="$emit('resolve')">✓ Resolver</button>
+      <button class="resolve-btn" @click="$emit('resolve')">
+        <Check :size="12" />
+        <span>Resolver</span>
+      </button>
     </div>
   </div>
 </template>
@@ -19,13 +24,17 @@
 <script setup>
 import { computed }  from 'vue'
 import AlertBadge    from './AlertBadge.vue'
+import { AlertTriangle, AlertCircle, Info, CheckCircle, Check } from '@lucide/vue'
 
 const props = defineProps({ alert: { type: Object, required: true } })
 defineEmits(['resolve'])
 
-const icon = computed(() => ({
-  CRITICAL: '🔴', HIGH: '🟠', LOW: '🟡', NORMAL: '🟢'
-}[props.alert.severity] || '⚪'))
+const alertIcon = computed(() => ({
+  CRITICAL: AlertTriangle,
+  HIGH:     AlertCircle,
+  LOW:      Info,
+  NORMAL:   CheckCircle
+}[props.alert.severity] || Info))
 
 const formattedTime = computed(() =>
   new Date(props.alert.timestamp).toLocaleString('es-PE'))
@@ -33,21 +42,39 @@ const formattedTime = computed(() =>
 
 <style scoped>
 .alert-item          { display: flex; justify-content: space-between; align-items: center;
-                       padding: 16px; border-radius: 10px; margin-bottom: 8px;
-                       border-left: 4px solid; transition: all 0.2s; }
-.alert-item:hover    { box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
-.alert-critical      { background: #fef2f2; border-color: #dc2626; }
-.alert-high          { background: #fff7ed; border-color: #d97706; }
-.alert-low           { background: #fefce8; border-color: #ca8a04; }
-.alert-left          { display: flex; gap: 12px; align-items: flex-start; }
-.alert-icon          { font-size: 20px; }
-.alert-device        { font-weight: 700; font-size: 13px; color: #1e293b; }
-.alert-msg           { font-size: 12px; color: #475569; margin-top: 3px; }
-.alert-time          { font-size: 11px; color: #94a3b8; margin-top: 3px; }
+                       padding: 16px; border-radius: 12px; margin-bottom: 12px;
+                       border-left: 4px solid; background: rgba(17, 24, 39, 0.4);
+                       border: 1px solid rgba(255, 255, 255, 0.04);
+                       transition: all 0.2s ease; }
+.alert-item:hover    { border-color: rgba(255, 255, 255, 0.1); background: rgba(17, 24, 39, 0.6); }
+
+.alert-critical      { border-left: 4px solid #f43f5e; }
+.alert-critical .alert-icon-svg { color: #f43f5e; }
+
+.alert-high          { border-left: 4px solid #f59e0b; }
+.alert-high .alert-icon-svg { color: #f59e0b; }
+
+.alert-low           { border-left: 4px solid #3b82f6; }
+.alert-low .alert-icon-svg { color: #3b82f6; }
+
+.alert-normal        { border-left: 4px solid #10b981; }
+.alert-normal .alert-icon-svg { color: #10b981; }
+
+.alert-left          { display: flex; gap: 12px; align-items: center; }
+.alert-icon-wrapper  { display: flex; align-items: center; justify-content: center;
+                       width: 32px; height: 32px; border-radius: 8px;
+                       background: rgba(255, 255, 255, 0.03); }
+
+.alert-device        { font-weight: 700; font-size: 13px; color: #ffffff; }
+.alert-msg           { font-size: 12px; color: #9ca3af; margin-top: 3px; }
+.alert-time          { font-size: 11px; color: #6b7280; margin-top: 3px; }
+
 .alert-right         { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
-.alert-score         { font-size: 11px; color: #64748b; font-weight: 500; }
+.alert-score         { font-size: 11px; color: #9ca3af; font-weight: 500; }
 .resolve-btn         { padding: 5px 12px; font-size: 11px; border-radius: 6px;
-                       border: 1px solid #d1d5db; background: white; cursor: pointer;
-                       font-weight: 500; transition: all 0.2s; }
-.resolve-btn:hover   { background: #f1f5f9; border-color: #94a3b8; }
+                       border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.05);
+                       color: #f3f4f6; display: flex; align-items: center; gap: 4px;
+                       font-weight: 600; transition: all 0.2s; }
+.resolve-btn:hover   { background: rgba(16, 185, 129, 0.1); border-color: rgba(16, 185, 129, 0.3); color: #10b981; }
 </style>
+

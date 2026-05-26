@@ -11,8 +11,14 @@
     </div>
 
     <div class="card-meta">
-      <span class="sensor-type">{{ sensorLabel }}</span>
-      <span class="trend" :class="trendClass">{{ trendIcon }} {{ device.trend }}</span>
+      <span class="sensor-type">
+        <component :is="sensorIcon" :size="14" class="sensor-type-icon" />
+        {{ sensorLabel }}
+      </span>
+      <span class="trend" :class="trendClass">
+        <component :is="trendIcon" :size="14" class="trend-icon" />
+        {{ trendLabel }}
+      </span>
     </div>
 
     <div class="card-footer">
@@ -24,6 +30,7 @@
 <script setup>
 import { computed } from 'vue'
 import AlertBadge   from './AlertBadge.vue'
+import { Thermometer, Wind, Droplets, TrendingUp, TrendingDown, MoveRight } from '@lucide/vue'
 
 const props = defineProps({
   device: { type: Object, required: true }
@@ -41,17 +48,29 @@ const trendClass = computed(() => ({
   'trend-stable': props.device.trend === 'STABLE'
 }))
 
-const trendIcon = computed(() => ({
-  RISING:  '↑',
-  FALLING: '↓',
-  STABLE:  '→'
-}[props.device.trend] || '—'))
+const sensorIcon = computed(() => ({
+  TEMPERATURE: Thermometer,
+  AIR_QUALITY: Wind,
+  HUMIDITY:    Droplets
+}[props.device.sensorType] || Thermometer))
 
 const sensorLabel = computed(() => ({
-  TEMPERATURE: '🌡️ Temperatura',
-  AIR_QUALITY: '💨 Calidad de aire',
-  HUMIDITY:    '💧 Humedad'
+  TEMPERATURE: 'Temperatura',
+  AIR_QUALITY: 'Calidad de Aire',
+  HUMIDITY:    'Humedad'
 }[props.device.sensorType] || props.device.sensorType))
+
+const trendIcon = computed(() => ({
+  RISING:  TrendingUp,
+  FALLING: TrendingDown,
+  STABLE:  MoveRight
+}[props.device.trend] || MoveRight))
+
+const trendLabel = computed(() => ({
+  RISING:  'Subiendo',
+  FALLING: 'Bajando',
+  STABLE:  'Estable'
+}[props.device.trend] || 'Estable'))
 
 const formattedTime = computed(() => {
   if (!props.device.lastUpdated) return '—'
@@ -60,29 +79,40 @@ const formattedTime = computed(() => {
 </script>
 
 <style scoped>
-.device-card     { background: white; border: 1px solid #e2e8f0;
-                   border-radius: 14px; padding: 22px;
-                   transition: all 0.25s ease; }
-.device-card:hover { box-shadow: 0 8px 25px rgba(0,0,0,0.08);
-                     transform: translateY(-2px); }
-.status-active   { border-left: 4px solid #22c55e; }
+.device-card     { background: rgba(17, 24, 39, 0.5);
+                   backdrop-filter: blur(16px);
+                   -webkit-backdrop-filter: blur(16px);
+                   border: 1px solid rgba(255, 255, 255, 0.06);
+                   border-radius: 16px; padding: 20px;
+                   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+.device-card:hover { transform: translateY(-4px);
+                     box-shadow: 0 10px 25px rgba(0,0,0,0.3); }
+
+.status-active   { border-left: 4px solid #10b981; }
 .status-warning  { border-left: 4px solid #f59e0b; }
-.status-offline  { border-left: 4px solid #ef4444; }
+.status-offline  { border-left: 4px solid #f43f5e; }
+
 .card-header     { display: flex; justify-content: space-between;
                    align-items: center; margin-bottom: 14px; }
-.device-id       { font-weight: 700; font-size: 13px; color: #334155;
+.device-id       { font-weight: 700; font-size: 13px; color: #9ca3af;
                    letter-spacing: -0.01em; }
 .card-value      { display: flex; align-items: baseline; gap: 6px;
-                   margin-bottom: 10px; }
-.value           { font-size: 38px; font-weight: 800; color: #0f172a;
-                   letter-spacing: -0.03em; }
-.unit            { font-size: 15px; color: #64748b; font-weight: 500; }
+                   margin-bottom: 12px; }
+.value           { font-size: 34px; font-weight: 800; color: #ffffff;
+                   letter-spacing: -0.02em; }
+.unit            { font-size: 14px; color: #9ca3af; font-weight: 500; }
+
 .card-meta       { display: flex; justify-content: space-between;
-                   font-size: 12px; color: #64748b; }
-.sensor-type     { font-weight: 500; }
-.trend-up        { color: #ef4444; font-weight: 600; }
+                   font-size: 12px; color: #9ca3af; }
+.sensor-type     { display: flex; align-items: center; gap: 6px; font-weight: 500; }
+.sensor-type-icon { color: #9ca3af; }
+
+.trend           { display: flex; align-items: center; gap: 4px; }
+.trend-up        { color: #f43f5e; font-weight: 600; }
 .trend-down      { color: #3b82f6; font-weight: 600; }
-.trend-stable    { color: #22c55e; font-weight: 600; }
-.card-footer     { font-size: 11px; color: #94a3b8; margin-top: 12px;
-                   padding-top: 10px; border-top: 1px solid #f1f5f9; }
+.trend-stable    { color: #10b981; font-weight: 600; }
+
+.card-footer     { font-size: 11px; color: #6b7280; margin-top: 12px;
+                   padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.06); }
 </style>
+

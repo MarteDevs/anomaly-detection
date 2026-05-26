@@ -196,5 +196,42 @@ export const SoapService = {
       fileName:    getText(xml, 'fileName'),
       generatedAt: getText(xml, 'generatedAt')
     }
+  },
+
+  async getRecentEarthquakes() {
+    const envelope = buildEnvelope(`
+      <iot:getRecentEarthquakesRequest/>`)
+
+    const xml = await soapRequest(envelope)
+    const nodes = xml.querySelectorAll('earthquakes')
+
+    return Array.from(nodes).map(node => ({
+      magnitude: parseFloat(node.querySelector('magnitude')?.textContent) || 0,
+      place:     node.querySelector('place')?.textContent || '',
+      time:      node.querySelector('time')?.textContent || '',
+      latitude:  parseFloat(node.querySelector('latitude')?.textContent) || 0,
+      longitude: parseFloat(node.querySelector('longitude')?.textContent) || 0,
+      depth:     parseFloat(node.querySelector('depth')?.textContent) || 0
+    }))
+  },
+
+  async getEarthquakesByYear({ year, minMagnitude }) {
+    const envelope = buildEnvelope(`
+      <iot:getEarthquakesByYearRequest>
+        <iot:year>${year}</iot:year>
+        <iot:minMagnitude>${minMagnitude}</iot:minMagnitude>
+      </iot:getEarthquakesByYearRequest>`)
+
+    const xml = await soapRequest(envelope)
+    const nodes = xml.querySelectorAll('earthquakes')
+
+    return Array.from(nodes).map(node => ({
+      magnitude: parseFloat(node.querySelector('magnitude')?.textContent) || 0,
+      place:     node.querySelector('place')?.textContent || '',
+      time:      node.querySelector('time')?.textContent || '',
+      latitude:  parseFloat(node.querySelector('latitude')?.textContent) || 0,
+      longitude: parseFloat(node.querySelector('longitude')?.textContent) || 0,
+      depth:     parseFloat(node.querySelector('depth')?.textContent) || 0
+    }))
   }
 }

@@ -1,8 +1,11 @@
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, watch } from 'vue'
 import { SoapService }    from '../services/SoapService'
 import { mockPredictions } from '../mock/mockData'
+import { useDepartment }  from './useDepartment'
 
 export function usePredictions() {
+  const { selectedDepartment } = useDepartment()
+
   const predictions = ref(null)
   const loading     = ref(false)
   const error       = ref(null)
@@ -15,13 +18,24 @@ export function usePredictions() {
     error.value   = null
     try {
       if (USE_MOCK) {
-        await new Promise(r => setTimeout(r, 800))
-        predictions.value = { ...mockPredictions, generatedAt: new Date().toISOString() }
+        await new Promise(r => setTimeout(r, 600))
+        const riskScore = Math.random()
+        predictions.value = { 
+          ...mockPredictions, 
+          riskScore,
+          riskLevel: riskScore > 0.75 ? 'HIGH' : riskScore > 0.4 ? 'MEDIUM' : 'LOW',
+          anomalyProbability: Math.random(),
+          earthquakeProbability: Math.random() * 0.15,
+          forecastTemperature: selectedDepartment.value.lat < -10 
+            ? 12 + Math.random() * 8 
+            : 22 + Math.random() * 8,
+          generatedAt: new Date().toISOString() 
+        }
       } else {
         predictions.value = await SoapService.getPredictions({
-          city:         'Lima',
-          latitude:     -12.0464,
-          longitude:    -77.0428,
+          city:         selectedDepartment.value.name,
+          latitude:     selectedDepartment.value.lat,
+          longitude:    selectedDepartment.value.lon,
           horizonHours: 6
         })
       }
@@ -33,9 +47,13 @@ export function usePredictions() {
     }
   }
 
+  // Auto-refetch when department changes
+  watch(selectedDepartment, () => {
+    fetchPredictions()
+  })
+
   onMounted(() => {
     fetchPredictions()
-    setInterval(fetchPredictions, 10 * 60 * 1000)
   })
 
   return { predictions, loading, error, lastUpdated, fetchPredictions }

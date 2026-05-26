@@ -1,37 +1,43 @@
 <template>
   <div class="dashboard">
     <div class="dashboard-header">
-      <h1>📊 Dashboard en tiempo real</h1>
+      <div class="title-group">
+        <Activity :size="24" class="header-icon" />
+        <h1>Dashboard Climatológico y Sísmico — {{ selectedDepartment.name }}</h1>
+      </div>
       <ConnectionStatus :connected="isConnected" />
     </div>
 
     <!-- KPIs -->
     <div class="kpi-grid">
-      <KpiCard label="Sensores activos"  :value="activeCount"      icon="📡" color="blue" />
-      <KpiCard label="Alertas activas"   :value="alertCount"       icon="🚨" color="red"
-               :sub="criticalCount + ' críticas'" />
-      <KpiCard label="Temperatura Lima"  :value="currentTemp+'°C'" icon="🌡️" color="green" />
-      <KpiCard label="AQI actual"        :value="currentAqi"       icon="💨" color="amber" />
+      <KpiCard label="Sensores Activos" :value="activeCount" :icon="Cpu" color="blue" />
+      <KpiCard label="Alertas Climatológicas" :value="alertCount" :icon="AlertTriangle" color="red"
+               :sub="criticalCount + ' críticas hoy'" />
+      <KpiCard :label="'Temperatura ' + selectedDepartment.name" :value="currentTemp+'°C'" :icon="Thermometer" color="green" />
+      <KpiCard label="Calidad del Aire (AQI)" :value="currentAqi" :icon="Wind" color="amber" />
     </div>
 
     <!-- Sensor selector -->
-    <div class="sensor-selector">
-      <label>Sensor activo:</label>
-      <select v-model="selectedSensor">
-        <option v-for="s in sensorIds" :key="s" :value="s">{{ s }}</option>
-      </select>
+    <div class="sensor-selector glass-panel">
+      <div class="selector-inner">
+        <Cpu :size="16" class="select-icon" />
+        <label>Estación Meteorológica Monitoreada:</label>
+        <select v-model="selectedSensor">
+          <option v-for="s in sensorIds" :key="s" :value="s">{{ s }}</option>
+        </select>
+      </div>
     </div>
 
     <!-- Charts -->
     <div class="charts-grid">
       <RealtimeChart
-        title="Temperatura"
+        title="Historial de Temperatura"
         unit="°C"
         :readings="tempReadings"
-        line-color="#ef4444"
+        line-color="#f43f5e"
       />
       <RealtimeChart
-        title="Calidad de aire"
+        title="Historial de Calidad de Aire"
         unit="AQI"
         :readings="aqiReadings"
         line-color="#8b5cf6"
@@ -39,11 +45,44 @@
     </div>
 
     <!-- Map -->
-    <SensorMap :sensors="sensorStatus" />
+    <SensorMap :sensors="sensorStatus" :earthquakes="recentEarthquakes" />
 
-    <!-- Alerts -->
-    <div class="alerts-section">
-      <AlertList :alerts="recentAlerts" @resolve="resolveAlert" />
+    <!-- Bottom Section: Alerts & Earthquakes -->
+    <div class="bottom-section">
+      <div class="alerts-container">
+        <AlertList :alerts="recentAlerts" @resolve="resolveAlert" />
+      </div>
+      <div class="earthquakes-container glass-panel">
+        <div class="earthquakes-header">
+          <div class="title-group-small">
+            <Activity :size="16" class="eq-icon" />
+            <h3>Actividad Sísmica Reciente (USGS Perú)</h3>
+          </div>
+        </div>
+        <div v-if="recentEarthquakes.length === 0" class="empty-eq">
+          No hay sismos reportados recientemente.
+        </div>
+        <div v-else class="eq-list">
+          <div 
+            v-for="(eq, i) in recentEarthquakes" 
+            :key="i" 
+            class="eq-item" 
+            :class="{ 'eq-critical': eq.magnitude >= 4.5 }"
+          >
+            <div class="eq-mag-badge">
+              M {{ eq.magnitude.toFixed(1) }}
+            </div>
+            <div class="eq-details">
+              <div class="eq-place">{{ eq.place }}</div>
+              <div class="eq-meta">
+                <span>Profundidad: {{ eq.depth.toFixed(0) }} km</span>
+                <span class="dot-separator">•</span>
+                <span>{{ formatEqTime(eq.time) }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 </template>
@@ -52,21 +91,27 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { SoapService }    from '../services/SoapService'
 import { mockAlerts, mockDeviceStatus, generateMockReadings } from '../mock/mockData'
+import { useDepartment }  from '../composables/useDepartment'
 import RealtimeChart      from '../components/RealtimeChart.vue'
 import KpiCard            from '../components/KpiCard.vue'
 import AlertList          from '../components/AlertList.vue'
 import SensorMap          from '../components/SensorMap.vue'
 import ConnectionStatus   from '../components/ConnectionStatus.vue'
+import { Cpu, AlertTriangle, Thermometer, Wind, Activity } from '@lucide/vue'
+
+const { selectedDepartment } = useDepartment()
 
 const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true'
-const sensorIds = ['SENSOR-MIRAFLORES-01','SENSOR-SURCO-01','SENSOR-CALLAO-01','SENSOR-BARRANCO-01']
-const selectedSensor = ref(sensorIds[0])
+
+const sensorIds = computed(() => selectedDepartment.value.sensors)
+const selectedSensor = ref(sensorIds.value[0])
 
 const tempReadings   = ref(USE_MOCK ? generateMockReadings('TEMPERATURE', 15) : [])
 const aqiReadings    = ref(USE_MOCK ? generateMockReadings('AIR_QUALITY', 15) : [])
-const recentAlerts   = ref(USE_MOCK ? mockAlerts : [])
+const recentAlerts   = ref([])
+const recentEarthquakes = ref([])
 const isConnected    = ref(USE_MOCK)
-const activeCount    = ref(sensorIds.length)
+const activeCount    = computed(() => sensorIds.value.length)
 const currentTemp    = ref(USE_MOCK ? '21.5' : '0')
 const currentAqi     = ref(USE_MOCK ? '62' : '0')
 const sensorStatus   = ref([])
@@ -77,47 +122,140 @@ const criticalCount = computed(() =>
 
 let pollTimer = null
 let alertTimer = null
+let earthquakeTimer = null
 
-onMounted(() => {
+async function updateSensorStatus() {
+  const ids = sensorIds.value
+  const lat = selectedDepartment.value.lat
+  const lon = selectedDepartment.value.lon
+  const name = selectedDepartment.value.name
+
   if (USE_MOCK) {
-    sensorStatus.value = sensorIds.map((id, i) => ({
+    sensorStatus.value = ids.map((id, i) => ({
       ...mockDeviceStatus,
       deviceId: id,
-      sensorType: ['TEMPERATURE','AIR_QUALITY','TEMPERATURE','TEMPERATURE'][i],
-      unit: ['°C','AQI','°C','°C'][i]
+      sensorType: i === 0 ? 'TEMPERATURE' : 'AIR_QUALITY',
+      unit: i === 0 ? '°C' : 'AQI',
+      lastValue: i === 0 ? 15 + Math.random() * 15 : 20 + Math.random() * 85,
+      latitude: lat,
+      longitude: lon,
+      city: name,
+      status: 'ACTIVE'
     }))
+  } else {
+    try {
+      const results = await Promise.all(ids.map(id => SoapService.getDeviceStatus(id)))
+      sensorStatus.value = results.map(r => ({
+        ...r,
+        latitude: lat,
+        longitude: lon,
+        city: name
+      }))
+      isConnected.value = true
+    } catch (e) {
+      console.error("Error cargando estado de sensores:", e)
+      isConnected.value = false
+    }
   }
+}
 
-  // Polling every 5s
+async function fetchEarthquakes() {
+  if (USE_MOCK) {
+    recentEarthquakes.value = [
+      { magnitude: 4.8, place: '32 km al SO de Lima, Lima', time: new Date().toISOString(), latitude: -12.2, longitude: -77.3, depth: 45.0 },
+      { magnitude: 3.5, place: '12 km al N de Chilca, Cañete', time: new Date(Date.now() - 3600000).toISOString(), latitude: -12.5, longitude: -76.8, depth: 33.0 },
+      { magnitude: 5.2, place: '50 km al O de Chimbote, Ancash', time: new Date(Date.now() - 7200000).toISOString(), latitude: -9.1, longitude: -79.0, depth: 25.0 }
+    ]
+  } else {
+    try {
+      const eqData = await SoapService.getRecentEarthquakes()
+      recentEarthquakes.value = eqData
+    } catch (e) {
+      console.error("Error cargando sismos:", e)
+    }
+  }
+}
+
+async function fetchDashboardData() {
+  tempReadings.value = []
+  aqiReadings.value  = []
+  const ids = sensorIds.value
+  
+  if (USE_MOCK) {
+    updateSensorStatus()
+    currentTemp.value = (16 + Math.random() * 12).toFixed(1)
+    currentAqi.value = (25 + Math.random() * 70).toFixed(0)
+    recentAlerts.value = mockAlerts.map((a, i) => ({
+      ...a,
+      city: selectedDepartment.value.name,
+      deviceId: selectedDepartment.value.sensors[i % 2]
+    }))
+  } else {
+    try {
+      const now = new Date().toISOString()
+      const yesterday = new Date(Date.now() - 86400000).toISOString()
+      recentAlerts.value = await SoapService.getAlerts({
+        city: selectedDepartment.value.name, fromDate: yesterday, toDate: now
+      })
+      updateSensorStatus()
+      fetchEarthquakes()
+      
+      const statusTemp = await SoapService.getDeviceStatus(ids.find(id => id.endsWith('-TEMP')))
+      const statusAqi = await SoapService.getDeviceStatus(ids.find(id => id.endsWith('-AQI')))
+      currentTemp.value = statusTemp.lastValue ? statusTemp.lastValue.toFixed(1) : '0'
+      currentAqi.value = statusAqi.lastValue ? statusAqi.lastValue.toFixed(0) : '0'
+    } catch (e) {
+      console.error('Error cargando alertas/KPIs iniciales:', e)
+    }
+  }
+}
+ 
+function formatEqTime(timeString) {
+  try {
+    return new Date(timeString).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' }) + ' ' +
+           new Date(timeString).toLocaleDateString('es-PE', { day: '2-digit', month: '2-digit' })
+  } catch {
+    return timeString
+  }
+}
+ 
+onMounted(() => {
+  fetchEarthquakes()
+ 
+  // Polling every 5s for the active sensor readings
   pollTimer = setInterval(async () => {
     try {
+      const sensor = selectedSensor.value
+      if (!sensor) return
+ 
       if (USE_MOCK) {
         const now = new Date().toISOString()
-        tempReadings.value.push({
-          value: 18 + Math.random() * 8,
-          timestamp: now
-        })
-        aqiReadings.value.push({
-          value: 40 + Math.random() * 60,
-          timestamp: now
-        })
-        if (tempReadings.value.length > 30) tempReadings.value.shift()
-        if (aqiReadings.value.length > 30)  aqiReadings.value.shift()
-        currentTemp.value = tempReadings.value[tempReadings.value.length - 1].value.toFixed(1)
-        currentAqi.value  = aqiReadings.value[aqiReadings.value.length - 1].value.toFixed(0)
+        const isTemp = sensor.endsWith('-TEMP')
+        if (isTemp) {
+          const val = 15 + Math.random() * 15
+          tempReadings.value.push({ value: val, timestamp: now })
+          currentTemp.value = val.toFixed(1)
+          if (tempReadings.value.length > 30) tempReadings.value.shift()
+        } else {
+          const val = 20 + Math.random() * 80
+          aqiReadings.value.push({ value: val, timestamp: now })
+          currentAqi.value = val.toFixed(0)
+          if (aqiReadings.value.length > 30) aqiReadings.value.shift()
+        }
       } else {
-        const status = await SoapService.getDeviceStatus(selectedSensor.value)
+        const status = await SoapService.getDeviceStatus(sensor)
         isConnected.value = true
         const now = new Date().toISOString()
         if (status.sensorType === 'TEMPERATURE') {
           tempReadings.value.push({ value: status.lastValue, timestamp: now })
           currentTemp.value = status.lastValue?.toFixed(1)
+          if (tempReadings.value.length > 30) tempReadings.value.shift()
         } else if (status.sensorType === 'AIR_QUALITY') {
           aqiReadings.value.push({ value: status.lastValue, timestamp: now })
           currentAqi.value = status.lastValue?.toFixed(0)
+          if (aqiReadings.value.length > 30) aqiReadings.value.shift()
         }
-        if (tempReadings.value.length > 30) tempReadings.value.shift()
-        if (aqiReadings.value.length > 30)  aqiReadings.value.shift()
+        updateSensorStatus()
       }
     } catch {
       isConnected.value = false
@@ -131,16 +269,27 @@ onMounted(() => {
       const now = new Date().toISOString()
       const yesterday = new Date(Date.now() - 86400000).toISOString()
       recentAlerts.value = await SoapService.getAlerts({
-        city: 'Lima', fromDate: yesterday, toDate: now
+        city: selectedDepartment.value.name, fromDate: yesterday, toDate: now
       })
     } catch (e) { console.error('Error cargando alertas:', e) }
+  }, 30000)
+
+  // Earthquake polling every 30s
+  earthquakeTimer = setInterval(() => {
+    fetchEarthquakes()
   }, 30000)
 })
 
 onUnmounted(() => {
   if (pollTimer) clearInterval(pollTimer)
   if (alertTimer) clearInterval(alertTimer)
+  if (earthquakeTimer) clearInterval(earthquakeTimer)
 })
+
+watch(selectedDepartment, () => {
+  selectedSensor.value = sensorIds.value[0]
+  fetchDashboardData()
+}, { immediate: true })
 
 watch(selectedSensor, () => {
   tempReadings.value = []
@@ -156,25 +305,66 @@ function resolveAlert(alertId) {
 <style scoped>
 .dashboard          { max-width: 1200px; margin: 0 auto; padding: 28px; }
 .dashboard-header   { display: flex; justify-content: space-between;
-                      align-items: center; margin-bottom: 24px; }
-.dashboard-header h1 { font-size: 22px; font-weight: 800; color: #0f172a; }
+                      align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 12px; }
+.title-group        { display: flex; align-items: center; gap: 10px; }
+.header-icon        { color: #f43f5e; animation: pulse 2.5s infinite; }
+.dashboard-header h1 { font-size: 22px; font-weight: 800; color: #ffffff; margin: 0; }
 .kpi-grid           { display: grid; grid-template-columns: repeat(4, 1fr);
                       gap: 16px; margin-bottom: 24px; }
-.sensor-selector    { display: flex; align-items: center; gap: 12px;
-                      margin-bottom: 20px; }
-.sensor-selector label { font-size: 13px; font-weight: 600; color: #475569; }
-.sensor-selector select { padding: 8px 14px; border-radius: 10px;
-                          border: 1px solid #cbd5e1; font-size: 13px;
-                          background: white; font-weight: 500; }
+
+.sensor-selector    { padding: 12px 20px; margin-bottom: 24px; }
+.selector-inner     { display: flex; align-items: center; gap: 10px; }
+.select-icon        { color: #3b82f6; }
+.sensor-selector label { font-size: 13px; font-weight: 600; color: #9ca3af; }
+.sensor-selector select { padding: 6px 14px; border-radius: 8px;
+                          border: 1px solid rgba(255, 255, 255, 0.08); font-size: 13px;
+                          background: #0f172a; font-weight: 600; color: #ffffff;
+                          outline: none; cursor: pointer; transition: all 0.2s; }
+.sensor-selector select:hover { border-color: #3b82f6; }
+
 .charts-grid        { display: grid; grid-template-columns: 1fr 1fr;
                       gap: 16px; margin-bottom: 24px; }
-.alerts-section     { margin-top: 24px; }
+
+.bottom-section     { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 16px; margin-top: 24px; }
+
+.earthquakes-container { padding: 22px; display: flex; flex-direction: column; height: 100%; }
+.earthquakes-header { margin-bottom: 18px; }
+.title-group-small  { display: flex; align-items: center; gap: 8px; }
+.eq-icon            { color: #f59e0b; }
+.earthquakes-header h3 { font-size: 15px; font-weight: 700; color: #ffffff; margin: 0; }
+.empty-eq           { text-align: center; padding: 40px 20px; font-size: 13px; color: #9ca3af; }
+.eq-list            { display: flex; flex-direction: column; gap: 10px; max-height: 400px; overflow-y: auto; padding-right: 4px; }
+
+.eq-item            { display: flex; align-items: center; gap: 12px; padding: 12px;
+                      border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.04);
+                      background: rgba(255, 255, 255, 0.02); transition: all 0.2s; }
+.eq-item:hover      { background: rgba(255, 255, 255, 0.04); border-color: rgba(255, 255, 255, 0.08); }
+
+.eq-mag-badge       { display: flex; align-items: center; justify-content: center;
+                      min-width: 52px; height: 36px; border-radius: 8px; font-size: 13px;
+                      font-weight: 800; background: rgba(245, 158, 11, 0.1); color: #f59e0b;
+                      border: 1px solid rgba(245, 158, 11, 0.2); }
+
+.eq-critical .eq-mag-badge { background: rgba(244, 63, 94, 0.1); color: #f43f5e;
+                             border: 1px solid rgba(244, 63, 94, 0.2); box-shadow: 0 0 10px rgba(244, 63, 94, 0.1); }
+
+.eq-details         { display: flex; flex-direction: column; gap: 3px; }
+.eq-place           { font-size: 12px; font-weight: 700; color: #ffffff; }
+.eq-meta            { display: flex; gap: 8px; font-size: 11px; color: #9ca3af; align-items: center; }
+.dot-separator      { color: #6b7280; }
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.5; }
+}
 
 @media (max-width: 900px) {
   .kpi-grid    { grid-template-columns: repeat(2, 1fr); }
   .charts-grid { grid-template-columns: 1fr; }
+  .bottom-section { grid-template-columns: 1fr; }
 }
 @media (max-width: 600px) {
   .kpi-grid    { grid-template-columns: 1fr; }
 }
 </style>
+

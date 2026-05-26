@@ -1,94 +1,155 @@
 <template>
-  <div class="map-container">
-    <h3>🗺️ Ubicación de sensores — Lima</h3>
+  <div class="map-container glass-panel">
+    <div class="map-header">
+      <Map :size="16" class="map-icon" />
+      <h3>Ubicación de Sensores y Sismicidad — {{ deptName }}</h3>
+    </div>
     <div ref="mapRef" class="map"></div>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted, watch } from 'vue'
+import { ref, onMounted, watch, computed } from 'vue'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
+import { Map } from '@lucide/vue'
 
 const props = defineProps({
-  sensors: { type: Array, default: () => [] }
+  sensors:     { type: Array, default: () => [] },
+  earthquakes: { type: Array, default: () => [] }
 })
 
 const mapRef = ref(null)
 let   map    = null
-const markers = []
+let   markersLayer = null
 
-const SENSOR_LOCATIONS = {
-  'SENSOR-MIRAFLORES-01': { lat: -12.1211, lng: -77.0282, label: 'Miraflores' },
-  'SENSOR-SURCO-01':      { lat: -12.1411, lng: -76.9924, label: 'Surco' },
-  'SENSOR-CALLAO-01':     { lat: -12.0565, lng: -77.1197, label: 'Callao' },
-  'SENSOR-BARRANCO-01':   { lat: -12.1494, lng: -77.0219, label: 'Barranco' }
-}
+const deptName = computed(() => props.sensors[0]?.city || 'Perú')
 
 const STATUS_COLORS = {
-  CRITICAL: '#dc2626', HIGH: '#d97706', LOW: '#ca8a04',
-  ACTIVE: '#16a34a', NORMAL: '#16a34a', ONLINE: '#16a34a',
-  OFFLINE: '#dc2626', NO_DATA: '#94a3b8'
+  CRITICAL: '#f43f5e', HIGH: '#f59e0b', LOW: '#3b82f6',
+  ACTIVE: '#10b981', NORMAL: '#10b981', ONLINE: '#10b981',
+  OFFLINE: '#f43f5e', NO_DATA: '#9ca3af'
 }
 
 onMounted(() => {
-  map = L.map(mapRef.value).setView([-12.1, -77.04], 12)
+  const centerLat = props.sensors[0]?.latitude || -9.19
+  const centerLng = props.sensors[0]?.longitude || -75.0152
+  const zoom = props.sensors[0] ? 12 : 5
 
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '© OpenStreetMap'
+  map = L.map(mapRef.value).setView([centerLat, centerLng], zoom)
+
+  // Use a sleek dark-themed tile layer from CartoDB to fit our premium dark design!
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    attribution: '© OpenStreetMap & CartoDB',
+    subdomains: 'abcd',
+    maxZoom: 20
   }).addTo(map)
 
-  Object.entries(SENSOR_LOCATIONS).forEach(([id, loc]) => {
-    const sensor   = props.sensors.find(s => s.deviceId === id)
-    const status   = sensor?.status || 'ACTIVE'
-    const color    = STATUS_COLORS[status] || '#16a34a'
+  markersLayer = L.layerGroup().addTo(map)
+  renderMarkers()
+})
+
+function renderMarkers() {
+  if (!map || !markersLayer) return
+  markersLayer.clearLayers()
+
+  // 1. Draw Earthquake Epicenters
+  if (props.earthquakes && props.earthquakes.length > 0) {
+    props.earthquakes.forEach((eq) => {
+      const isCritical = eq.magnitude >= 4.5
+      const color = isCritical ? '#f43f5e' : '#f59e0b'
+      const radius = Math.pow(eq.magnitude, 2.5) * 1500
+
+      // Circle representing shockwave impact area
+      L.circle([eq.latitude, eq.longitude], {
+        color: color,
+        fillColor: color,
+        fillOpacity: 0.15,
+        weight: 1,
+        radius: radius
+      }).addTo(markersLayer)
+
+      // Center point indicator
+      L.circleMarker([eq.latitude, eq.longitude], {
+        radius: 4,
+        color: color,
+        fillColor: '#ffffff',
+        fillOpacity: 1,
+        weight: 2
+      }).addTo(markersLayer)
+        .bindPopup(`
+          <div style="font-family:Inter,sans-serif;font-size:12px;color:#1e293b;padding:4px">
+            <b style="color:${isCritical ? '#e11d48' : '#d97706'}">Sismo: M ${eq.magnitude.toFixed(1)}</b><br>
+            📍 Lugar: ${eq.place}<br>
+            🌋 Profundidad: ${eq.depth.toFixed(1)} km<br>
+            ⏰ Hora: ${new Date(eq.time).toLocaleString('es-PE')}
+          </div>
+        `)
+    })
+  }
+
+  // 2. Draw Weather/AQI Sensors
+  if (props.sensors.length === 0) return
+
+  // Recenter map to the selected region
+  const first = props.sensors[0]
+  map.setView([first.latitude, first.longitude], 10)
+
+  props.sensors.forEach((sensor, idx) => {
+    const status   = sensor.status || 'ACTIVE'
+    const color    = STATUS_COLORS[status] || '#10b981'
+
+    // Offset slightly if coords are identical to show both markers clearly
+    const offsetLat = idx === 0 ? 0.003 : -0.003
+    const offsetLng = idx === 0 ? -0.003 : 0.003
+    const lat = sensor.latitude + offsetLat
+    const lng = sensor.longitude + offsetLng
 
     const icon = L.divIcon({
       className: '',
       html: `<div style="
-        width:18px;height:18px;border-radius:50%;
-        background:${color};border:3px solid white;
-        box-shadow:0 2px 8px rgba(0,0,0,0.3);
-        animation: pulse-marker 2s infinite"></div>`,
-      iconSize: [18, 18]
+        width:16px;height:16px;border-radius:50%;
+        background:${color};border:2px solid white;
+        box-shadow:0 0 10px ${color}"></div>`,
+      iconSize: [16, 16]
     })
 
-    const marker = L.marker([loc.lat, loc.lng], { icon })
-      .addTo(map)
+    const sensorLabel = sensor.sensorType === 'TEMPERATURE' ? 'Temperatura' : 'Calidad de aire'
+
+    L.marker([lat, lng], { icon })
+      .addTo(markersLayer)
       .bindPopup(`
-        <div style="font-family:Inter,sans-serif;font-size:13px">
-          <b>${id}</b><br>
-          📍 ${loc.label}<br>
-          ${sensor ? `📊 Valor: ${sensor.lastValue?.toFixed(1)} ${sensor.unit}` : '⚪ Sin datos'}
+        <div style="font-family:Inter,sans-serif;font-size:13px;color:#1e293b;padding:4px">
+          <b>${sensor.deviceId}</b><br>
+          📍 Ciudad: ${sensor.city}<br>
+          ⚡ Estación: ${sensorLabel}<br>
+          📊 Lectura: ${sensor.lastValue?.toFixed(1)} ${sensor.unit}
         </div>
       `)
-    markers.push({ id, marker })
   })
-})
+}
 
-watch(() => props.sensors, (newSensors) => {
-  newSensors.forEach(sensor => {
-    const entry  = markers.find(m => m.id === sensor.deviceId)
-    const status = sensor.status || 'ACTIVE'
-    const color  = STATUS_COLORS[status] || '#16a34a'
-    if (entry) {
-      entry.marker.setIcon(L.divIcon({
-        className: '',
-        html: `<div style="
-          width:18px;height:18px;border-radius:50%;
-          background:${color};border:3px solid white;
-          box-shadow:0 2px 8px rgba(0,0,0,0.3)"></div>`,
-        iconSize: [18, 18]
-      }))
-    }
-  })
+watch(() => [props.sensors, props.earthquakes], () => {
+  renderMarkers()
 }, { deep: true })
+
+function centerOn(lat, lng, zoom = 8) {
+  if (map) {
+    map.setView([lat, lng], zoom)
+  }
+}
+
+defineExpose({
+  centerOn,
+  map
+})
 </script>
 
 <style scoped>
-.map-container { background: white; border-radius: 14px; padding: 22px;
-                 border: 1px solid #e2e8f0; }
-.map-container h3 { font-size: 14px; font-weight: 700; margin-bottom: 14px;
-                     color: #1e293b; }
-.map           { height: 320px; border-radius: 10px; overflow: hidden; }
+.map-container { padding: 22px; }
+.map-header { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+.map-icon { color: #3b82f6; }
+.map-container h3 { font-size: 14px; font-weight: 700; color: #ffffff; margin: 0; }
+.map           { height: 360px; border-radius: 12px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.06); }
 </style>
+

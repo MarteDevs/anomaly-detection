@@ -1,31 +1,42 @@
 <template>
   <div class="report">
-    <h1>📄 Generar Reporte PDF</h1>
-    <p class="subtitle">El reporte incluye anomalías detectadas, alertas y predicciones ML del período seleccionado.</p>
+    <div class="report-header">
+      <FileText :size="24" class="header-icon" />
+      <h1>Generar Reporte Meteorológico y Sísmico</h1>
+    </div>
+    <p class="subtitle">El reporte consolida lecturas de sensores, anomalías climáticas detectadas por Isolation Forest y el historial sísmico de la región.</p>
 
-    <div class="report-form">
+    <div class="report-form glass-panel">
       <div class="form-group">
-        <label>Ciudad</label>
+        <label>Región / Departamento</label>
         <select v-model="form.city">
-          <option>Lima</option>
-          <option>Callao</option>
+          <option v-for="d in departments" :key="d.code" :value="d.name">
+            {{ d.name }}
+          </option>
         </select>
       </div>
 
       <div class="form-row">
         <div class="form-group">
-          <label>Fecha inicio</label>
-          <input type="date" v-model="form.fromDate" :max="today" />
+          <label>Fecha de Inicio</label>
+          <div class="input-wrapper">
+            <Calendar :size="14" class="input-icon" />
+            <input type="date" v-model="form.fromDate" :max="today" />
+          </div>
         </div>
 
         <div class="form-group">
-          <label>Fecha fin</label>
-          <input type="date" v-model="form.toDate" :max="today" />
+          <label>Fecha de Fin</label>
+          <div class="input-wrapper">
+            <Calendar :size="14" class="input-icon" />
+            <input type="date" v-model="form.toDate" :max="today" />
+          </div>
         </div>
       </div>
 
       <button class="generate-btn" @click="generatePdf" :disabled="loading">
-        {{ loading ? '⏳ Generando PDF...' : '📥 Generar y descargar reporte' }}
+        <Download :size="16" v-if="!loading" />
+        <span>{{ loading ? 'Generando PDF...' : 'Generar y Descargar Reporte' }}</span>
       </button>
     </div>
 
@@ -33,38 +44,52 @@
 
     <!-- Success -->
     <div v-if="generated" class="success-box">
-      <div class="success-icon">✅</div>
+      <div class="success-icon-wrapper">
+        <CheckCircle2 :size="24" class="success-icon" />
+      </div>
       <div class="success-content">
         <p class="success-title">Reporte generado correctamente</p>
         <p class="success-file">{{ fileName }}</p>
         <button class="download-btn" @click="downloadAgain">
-          📥 Descargar de nuevo
+          <Download :size="12" />
+          <span>Descargar de nuevo</span>
         </button>
       </div>
     </div>
 
     <!-- Info box -->
-    <div class="info-box">
-      <h3>ℹ️ ¿Cómo funciona?</h3>
+    <div class="info-box glass-panel">
+      <div class="info-title">
+        <Info :size="14" class="info-icon" />
+        <h3>¿Cómo funciona el proceso de generación?</h3>
+      </div>
       <ol>
-        <li>Selecciona la ciudad y el rango de fechas</li>
-        <li>El backend genera un PDF con iText procesando todas las lecturas del período</li>
-        <li>El PDF viaja como Base64 dentro del envelope SOAP XML</li>
-        <li>El frontend decodifica el Base64 y dispara la descarga automáticamente</li>
+        <li>Selecciona la región y el rango de fechas para el análisis.</li>
+        <li>El motor del backend compila todas las lecturas de sensores climáticos y sismicidad histórica en la base de datos PostgreSQL.</li>
+        <li>Utilizando la librería <strong>iText</strong>, el servidor genera un documento PDF certificado y lo codifica en Base64.</li>
+        <li>La respuesta viaja de forma segura encapsulada en el cuerpo XML de SOAP. El cliente frontend decodifica el Base64 y dispara la descarga en el navegador de manera inmediata.</li>
       </ol>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { SoapService }   from '../services/SoapService'
+import { useDepartment } from '../composables/useDepartment'
 import ErrorMessage      from '../components/ErrorMessage.vue'
+import { FileText, Calendar, Download, Info, CheckCircle2 } from '@lucide/vue'
+
+const { departments, selectedDepartment } = useDepartment()
 
 const form = ref({
-  city:     'Lima',
+  city:     selectedDepartment.value.name,
   fromDate: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
   toDate:   new Date().toISOString().split('T')[0]
+})
+
+watch(selectedDepartment, (newDept) => {
+  form.value.city = newDept.name
 })
 
 const loading   = ref(false)
@@ -93,7 +118,6 @@ async function generatePdf() {
       await new Promise(r => setTimeout(r, 1200))
       fileName.value  = `reporte_${form.value.city.toLowerCase()}_${Date.now()}.pdf`
       generated.value = true
-      // In mock mode we don't have a real PDF, just show success
     } else {
       const result = await SoapService.generateReport({
         city:     form.value.city,
@@ -132,47 +156,55 @@ function downloadAgain() {
 
 <style scoped>
 .report          { max-width: 700px; margin: 0 auto; padding: 28px; }
-.report h1       { font-size: 22px; font-weight: 800; color: #0f172a; }
-.subtitle        { color: #64748b; margin-top: 6px; margin-bottom: 28px; font-size: 14px; }
+.report-header   { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.header-icon     { color: #10b981; }
+.report h1       { font-size: 22px; font-weight: 800; color: #ffffff; margin: 0; }
+.subtitle        { color: #9ca3af; margin-bottom: 28px; font-size: 14px; line-height: 1.5; }
 
-.report-form     { background: white; border: 1px solid #e2e8f0;
-                   border-radius: 16px; padding: 30px; display: flex;
-                   flex-direction: column; gap: 20px; margin-bottom: 20px; }
+.report-form     { padding: 30px; display: flex; flex-direction: column; gap: 20px; margin-bottom: 24px; }
 .form-row        { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .form-group      { display: flex; flex-direction: column; gap: 6px; }
-.form-group label { font-size: 13px; font-weight: 600; color: #334155; }
+.form-group label { font-size: 13px; font-weight: 600; color: #9ca3af; }
 .form-group select,
-.form-group input { padding: 10px 14px; border: 1px solid #cbd5e1;
-                   border-radius: 10px; font-size: 14px; background: white; }
+.form-group input { width: 100%; padding: 10px 14px; border: 1px solid rgba(255, 255, 255, 0.08);
+                   border-radius: 10px; font-size: 14px; background: #0f172a; color: #ffffff; outline: none; }
 .form-group select:focus,
-.form-group input:focus { outline: none; border-color: #3b82f6;
-                          box-shadow: 0 0 0 3px rgba(59,130,246,0.1); }
+.form-group input:focus { border-color: #3b82f6; }
 
-.generate-btn    { padding: 14px; background: #0f172a; color: white;
-                   border: none; border-radius: 10px; font-size: 15px;
-                   font-weight: 600; cursor: pointer; transition: all 0.2s; }
-.generate-btn:hover    { background: #1e293b; }
+.input-wrapper   { position: relative; display: flex; align-items: center; }
+.input-icon      { position: absolute; right: 14px; color: #6b7280; pointer-events: none; }
+
+.generate-btn    { display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+                   padding: 14px; background: #10b981; color: #ffffff;
+                   border: none; border-radius: 10px; font-size: 14px;
+                   font-weight: 600; cursor: pointer; transition: all 0.2s;
+                   box-shadow: 0 0 15px rgba(16, 185, 129, 0.2); }
+.generate-btn:hover    { background: #059669; }
 .generate-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
-.success-box     { margin-top: 20px; background: #f0fdf4; border: 1px solid #bbf7d0;
-                   border-radius: 14px; padding: 22px; display: flex; gap: 16px;
+.success-box     { margin-bottom: 24px; background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.15);
+                   border-radius: 14px; padding: 20px; display: flex; gap: 16px;
                    align-items: flex-start; }
-.success-icon    { font-size: 28px; }
-.success-title   { font-weight: 700; color: #15803d; font-size: 15px; }
-.success-file    { font-size: 13px; color: #166534; margin-top: 4px; }
-.download-btn    { display: inline-block; margin-top: 10px; padding: 8px 18px;
-                   background: #15803d; color: white; border: none;
-                   border-radius: 8px; cursor: pointer; font-size: 13px;
+.success-icon-wrapper { display: flex; align-items: center; justify-content: center;
+                       width: 40px; height: 40px; border-radius: 50%; background: rgba(16, 185, 129, 0.1); }
+.success-icon    { color: #10b981; }
+.success-title   { font-weight: 700; color: #10b981; font-size: 14px; }
+.success-file    { font-size: 13px; color: #9ca3af; margin-top: 4px; }
+.download-btn    { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; padding: 8px 16px;
+                   background: #10b981; color: #ffffff; border: none;
+                   border-radius: 8px; cursor: pointer; font-size: 12px;
                    font-weight: 600; transition: all 0.2s; }
-.download-btn:hover { background: #166534; }
+.download-btn:hover { background: #059669; }
 
-.info-box        { margin-top: 24px; background: #f8fafc; border: 1px solid #e2e8f0;
-                   border-radius: 14px; padding: 22px; }
-.info-box h3     { font-size: 14px; font-weight: 700; color: #334155; margin-bottom: 12px; }
-.info-box ol     { padding-left: 20px; font-size: 13px; color: #475569;
-                   display: flex; flex-direction: column; gap: 8px; }
+.info-box        { padding: 22px; }
+.info-title      { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.info-icon       { color: #3b82f6; }
+.info-box h3     { font-size: 14px; font-weight: 700; color: #ffffff; margin: 0; }
+.info-box ol     { padding-left: 20px; font-size: 13px; color: #9ca3af;
+                   display: flex; flex-direction: column; gap: 8px; line-height: 1.6; }
 
 @media (max-width: 600px) {
   .form-row { grid-template-columns: 1fr; }
 }
 </style>
+

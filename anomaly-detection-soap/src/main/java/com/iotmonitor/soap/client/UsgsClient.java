@@ -48,6 +48,29 @@ public class UsgsClient {
         }
     }
 
+    public List<EarthquakeData> getEarthquakesByYear(int year, double minMagnitude) {
+        try {
+            // Mitigar el tamaño del payload XML forzando magnitud mínima >= 4.0 para búsquedas anuales
+            double targetMinMag = Math.max(minMagnitude, 4.0);
+            String starttime = year + "-01-01";
+            String endtime = year + "-12-31";
+            String url = "https://earthquake.usgs.gov/fdsnws/event/1/query" +
+                "?format=geojson" +
+                "&minlatitude=-18&maxlatitude=-0.1" +
+                "&minlongitude=-81&maxlongitude=-68" +
+                "&minmagnitude=" + targetMinMag +
+                "&starttime=" + starttime +
+                "&endtime=" + endtime +
+                "&orderby=time";
+            log.info("Consultando sismos históricos USGS: {}", url);
+            UsgsResponse response = rest.getForObject(url, UsgsResponse.class);
+            return convertToEarthquakeData(response);
+        } catch (Exception e) {
+            log.error("Error al obtener sismos USGS por año {} y magnitud {}: {}", year, minMagnitude, e.getMessage());
+            return new ArrayList<>();
+        }
+    }
+
     private List<EarthquakeData> convertToEarthquakeData(UsgsResponse response) {
         List<EarthquakeData> result = new ArrayList<>();
         if (response == null || response.getFeatures() == null) return result;

@@ -180,4 +180,59 @@
     </xs:complexType>
   </xs:element>
 
+  <!-- ── getRecentEarthquakes ───────────────────────── -->
+  <xs:element name="getRecentEarthquakesRequest">
+    <xs:complexType>
+      <xs:sequence/>
+    </xs:complexType>
+  </xs:element>
+
+  <xs:element name="getRecentEarthquakesResponse">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="earthquakes" maxOccurs="unbounded" minOccurs="0">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="magnitude"   type="xs:double"/>
+              <xs:element name="place"       type="xs:string"/>
+              <xs:element name="time"        type="xs:string"/>
+              <xs:element name="latitude"    type="xs:double"/>
+              <xs:element name="longitude"   type="xs:double"/>
+              <xs:element name="depth"       type="xs:double"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+
+  <!-- ── getEarthquakesByYear ───────────────────────── -->
+  <xs:element name="getEarthquakesByYearRequest">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="year" type="xs:int"/>
+        <xs:element name="minMagnitude" type="xs:double"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+
+  <xs:element name="getEarthquakesByYearResponse">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="earthquakes" maxOccurs="unbounded" minOccurs="0">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="magnitude"   type="xs:double"/>
+              <xs:element name="place"       type="xs:string"/>
+              <xs:element name="time"        type="xs:string"/>
+              <xs:element name="latitude"    type="xs:double"/>
+              <xs:element name="longitude"   type="xs:double"/>
+              <xs:element name="depth"       type="xs:double"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+
 </xs:schema>

@@ -1,5 +1,5 @@
 <template>
-  <div class="chart-container">
+  <div class="chart-container glass-panel">
     <div class="chart-header">
       <h3>{{ title }}</h3>
       <span class="chart-unit">{{ unit }}</span>
@@ -34,11 +34,11 @@ onMounted(() => {
         label:           props.title,
         data:            [],
         borderColor:     props.lineColor,
-        backgroundColor: props.lineColor + '15',
-        borderWidth:     2.5,
+        backgroundColor: props.lineColor + '10',
+        borderWidth:     2,
         fill:            true,
         tension:         0.4,
-        pointRadius:     3,
+        pointRadius:     2,
         pointBackgroundColor: props.lineColor
       }]
     },
@@ -49,12 +49,12 @@ onMounted(() => {
       plugins: { legend: { display: false } },
       scales: {
         x: {
-          ticks: { maxTicksLimit: 8, font: { size: 10, family: 'Inter' } },
-          grid: { color: '#f1f5f9' }
+          ticks: { maxTicksLimit: 8, color: '#9ca3af', font: { size: 10, family: 'Inter' } },
+          grid: { color: 'rgba(255, 255, 255, 0.05)' }
         },
         y: {
-          ticks: { font: { size: 10, family: 'Inter' } },
-          grid: { color: '#f1f5f9' }
+          ticks: { color: '#9ca3af', font: { size: 10, family: 'Inter' } },
+          grid: { color: 'rgba(255, 255, 255, 0.05)' }
         }
       }
     }
@@ -80,10 +80,10 @@ watch(() => props.readings, (newReadings) => {
 </script>
 
 <style scoped>
-.chart-container { background: white; border-radius: 14px; padding: 22px;
-                   border: 1px solid #e2e8f0; }
+.chart-container { padding: 22px; }
 .chart-header    { display: flex; justify-content: space-between;
                    align-items: center; margin-bottom: 16px; }
-.chart-header h3 { font-size: 14px; font-weight: 700; color: #334155; margin: 0; }
-.chart-unit      { font-size: 12px; color: #94a3b8; font-weight: 500; }
+.chart-header h3 { font-size: 14px; font-weight: 700; color: #ffffff; margin: 0; }
+.chart-unit      { font-size: 12px; color: #9ca3af; font-weight: 500; }
 </style>
+

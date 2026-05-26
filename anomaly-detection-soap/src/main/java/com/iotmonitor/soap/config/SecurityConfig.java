@@ -34,10 +34,8 @@ public class SecurityConfig extends WsConfigurerAdapter {
         SimplePasswordValidationCallbackHandler handler =
             new SimplePasswordValidationCallbackHandler();
         Map<String, String> users = new HashMap<>();
-        users.put("SENSOR-MIRAFLORES-01", "token-miraflores-2024");
-        users.put("SENSOR-SURCO-01", "token-surco-2024");
-        users.put("SENSOR-CALLAO-01", "token-callao-2024");
-        users.put("SENSOR-BARRANCO-01", "token-barranco-2024");
+        users.put("METEO-LIMA-TEMP", "token-lima-2024");
+        users.put("METEO-CALLAO-AQI", "token-callao-2024");
         users.put("frontend-vue", "token-frontend-2024");
         handler.setUsersMap(users);
         return handler;

@@ -1,6 +1,6 @@
 // Datos mock para desarrollar sin necesitar el backend corriendo
 export const mockDeviceStatus = {
-  deviceId:    'SENSOR-MIRAFLORES-01',
+  deviceId:    'METEO-LIMA-TEMP',
   lastValue:   21.5,
   unit:        '°C',
   sensorType:  'TEMPERATURE',
@@ -19,7 +19,7 @@ export const mockSendReadingResponse = {
 export const mockAlerts = [
   {
     alertId:      '1',
-    deviceId:     'SENSOR-CALLAO-01',
+    deviceId:     'METEO-CALLAO-AQI',
     severity:     'CRITICAL',
     anomalyScore: 0.96,
     message:      'Anomalía CRITICAL detectada — Valor: 185.3 °C',
@@ -28,7 +28,7 @@ export const mockAlerts = [
   },
   {
     alertId:      '2',
-    deviceId:     'SENSOR-SURCO-01',
+    deviceId:     'METEO-SURCO-AQI',
     severity:     'HIGH',
     anomalyScore: 0.89,
     message:      'Anomalía HIGH detectada — AQI: 165',
@@ -37,7 +37,7 @@ export const mockAlerts = [
   },
   {
     alertId:      '3',
-    deviceId:     'SENSOR-MIRAFLORES-01',
+    deviceId:     'METEO-LIMA-TEMP',
     severity:     'LOW',
     anomalyScore: 0.72,
     message:      'Anomalía LOW detectada — Temperatura: 31.2 °C',
@@ -71,3 +71,11 @@ export function generateMockReadings(sensorType = 'TEMPERATURE', count = 20) {
     }
   })
 }
+
+export const mockEarthquakes = [
+  { magnitude: 4.8, place: '12 km al oeste de Huaral, Lima', time: new Date(Date.now() - 3600000).toISOString(), latitude: -11.49, longitude: -77.33, depth: 52 },
+  { magnitude: 3.5, place: '22 km al sur de Maca, Caylloma - Arequipa', time: new Date(Date.now() - 7200000).toISOString(), latitude: -15.82, longitude: -71.81, depth: 12 },
+  { magnitude: 5.2, place: '50 km al este de Pucallpa, Ucayali', time: new Date(Date.now() - 14400000).toISOString(), latitude: -8.38, longitude: -74.05, depth: 145 },
+  { magnitude: 4.1, place: '15 km al noreste de Lampa, Puno', time: new Date(Date.now() - 28800000).toISOString(), latitude: -15.25, longitude: -70.27, depth: 18 }
+]
+
