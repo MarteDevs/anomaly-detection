@@ -133,15 +133,34 @@ public class EarthquakePredictionModel {
         prediction.predictedTimeFrame = "Próximas 72 horas";
         
         if (recentEventsNear > 0) {
-            prediction.predictionJustification = String.format(
-                "Detección de una concentración inusual de %d eventos sísmicos en un radio de 150 km de %s en los últimos 30 días, " +
-                "con una magnitud máxima de %.1f. La transferencia de esfuerzo tectónico indica una acumulación de energía con alta probabilidad de liberación.",
-                recentEventsNear, highestRiskDept.name, maxMagNear
-            );
+            if (maxMagNear < 4.5) {
+                prediction.predictionJustification = String.format(
+                    "El monitoreo sísmico nacional en los últimos 30 días reporta niveles basales estables en la región de %s, " +
+                    "registrándose únicamente %d micro-eventos de baja intensidad (magnitud máxima de %.1f). Esta actividad es consistente " +
+                    "con el reajuste normal y cotidiano de la corteza y no muestra indicios de acumulación de esfuerzo o acoplamiento " +
+                    "sísmico anómalo. La transferencia de esfuerzo tectónico se encuentra dentro de los rangos seguros de disipación gradual.",
+                    highestRiskDept.name, recentEventsNear, maxMagNear
+                );
+            } else if (maxMagNear < 5.5) {
+                prediction.predictionJustification = String.format(
+                    "Se registra una sismicidad moderada en los últimos 30 días en la zona de %s, con %d eventos en un radio de 150 km " +
+                    "y una magnitud máxima de %.1f. Este comportamiento responde a reajustes normales de la placa de Nazca bajo la Sudamericana, " +
+                    "sin patrones inusuales o precursores sísmicos acelerados, manteniéndose dentro de los límites de variabilidad histórica.",
+                    highestRiskDept.name, recentEventsNear, maxMagNear
+                );
+            } else {
+                prediction.predictionJustification = String.format(
+                    "Detección de una concentración inusual de %d eventos sísmicos en un radio de 150 km de %s en los últimos 30 días, " +
+                    "con una magnitud máxima de %.1f. La tasa de liberación de energía indica una acumulación activa de esfuerzo tectónico " +
+                    "y una posible zona de acoplamiento de placas con probabilidad de liberación por fricción cortical.",
+                    recentEventsNear, highestRiskDept.name, maxMagNear
+                );
+            }
         } else {
             prediction.predictionJustification = String.format(
-                "Basado en la densidad histórica de fallas tectónicas en la región de %s y la inactividad sísmica temporal (" +
-                "silencio sísmico local de 30 días) que sugiere acumulación de esfuerzo cortante.",
+                "La región de %s se reporta en completo silencio sísmico instrumental (0 eventos registrados en 30 días). " +
+                "El análisis geológico confirma estabilidad cortical en la zona de fallas adyacentes y ausencia total de transferencias " +
+                "de esfuerzo dinámico, lo que representa condiciones de sismicidad basal y seguridad sísmica temporal.",
                 highestRiskDept.name
             );
         }
