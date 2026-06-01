@@ -239,4 +239,30 @@
     </xs:complexType>
   </xs:element>
 
+  <!-- ── getHistoricalReadings ───────────────────────── -->
+  <xs:element name="getHistoricalReadingsRequest">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="departmentCode" type="xs:string"/>
+        <xs:element name="limit"          type="xs:int"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+
+  <xs:element name="getHistoricalReadingsResponse">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="readings" maxOccurs="unbounded" minOccurs="0">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="temperature" type="xs:double"/>
+              <xs:element name="airQualityAqi" type="xs:double"/>
+              <xs:element name="timestamp"   type="xs:string"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+
 </xs:schema>

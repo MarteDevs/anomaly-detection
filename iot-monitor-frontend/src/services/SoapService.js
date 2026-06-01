@@ -167,6 +167,23 @@ export const SoapService = {
     }
   },
 
+  async getHistoricalReadings({ departmentCode, limit = 20 }) {
+    const envelope = buildEnvelope(`
+      <iot:getHistoricalReadingsRequest>
+        <iot:departmentCode>${departmentCode}</iot:departmentCode>
+        <iot:limit>${limit}</iot:limit>
+      </iot:getHistoricalReadingsRequest>`)
+
+    const xml = await soapRequest(envelope)
+    const nodes = xml.querySelectorAll('readings')
+
+    return Array.from(nodes).map(node => ({
+      temperature:    parseFloat(node.querySelector('temperature')?.textContent || '0'),
+      airQualityAqi:  parseFloat(node.querySelector('airQualityAqi')?.textContent || '0'),
+      timestamp:      node.querySelector('timestamp')?.textContent || ''
+    }))
+  },
+
   async compareDevices(deviceId1, deviceId2) {
     const envelope = buildEnvelope(`
       <iot:compareDevicesRequest>

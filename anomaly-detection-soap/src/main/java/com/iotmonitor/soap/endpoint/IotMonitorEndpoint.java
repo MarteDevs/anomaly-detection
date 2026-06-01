@@ -6,11 +6,14 @@ import com.iotmonitor.soap.ml.PredictionOrchestrator;
 import com.iotmonitor.soap.service.*;
 import com.iotmonitor.soap.dto.PredictionResult;
 import com.iotmonitor.soap.ws.*;
+import com.iotmonitor.soap.repository.DepartmentWeatherRecordRepository;
+import com.iotmonitor.soap.model.DepartmentWeatherRecord;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.ws.server.endpoint.annotation.Endpoint;
 import org.springframework.ws.server.endpoint.annotation.PayloadRoot;
 import org.springframework.ws.server.endpoint.annotation.RequestPayload;
 import org.springframework.ws.server.endpoint.annotation.ResponsePayload;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 @Endpoint
@@ -25,6 +28,7 @@ public class IotMonitorEndpoint {
     @Autowired private ReportService reportService;
     @Autowired private AnomalyDetectionModel anomalyModel;
     @Autowired private PredictionOrchestrator orchestrator;
+    @Autowired private DepartmentWeatherRecordRepository recordRepo;
 
     // ── Operation 1: sendReading ──
     @PayloadRoot(namespace = NS, localPart = "sendReadingRequest")
@@ -149,6 +153,32 @@ public class IotMonitorEndpoint {
             info.setLongitude(eq.getLongitude());
             info.setDepth(eq.getDepth());
             resp.getEarthquakes().add(info);
+        }
+        return resp;
+    }
+
+    // ── Operation 10: getHistoricalReadings ──
+    @PayloadRoot(namespace = NS, localPart = "getHistoricalReadingsRequest")
+    @ResponsePayload
+    public GetHistoricalReadingsResponse getHistoricalReadings(
+            @RequestPayload GetHistoricalReadingsRequest req) {
+        
+        String deptCode = req.getDepartmentCode() != null ? req.getDepartmentCode().toUpperCase() : "LIMA";
+        int limit = req.getLimit() > 0 ? req.getLimit() : 20;
+
+        List<DepartmentWeatherRecord> records = recordRepo.findRecentByDepartmentCode(deptCode, limit);
+        
+        GetHistoricalReadingsResponse resp = new GetHistoricalReadingsResponse();
+        // Iterar en orden cronológico ascendente para graficar correctamente
+        for (int i = records.size() - 1; i >= 0; i--) {
+            DepartmentWeatherRecord rec = records.get(i);
+            GetHistoricalReadingsResponse.WeatherRecordInfo info = new GetHistoricalReadingsResponse.WeatherRecordInfo();
+            info.setTemperature(rec.getTemperature() != null ? rec.getTemperature() : 0.0);
+            info.setAirQualityAqi(rec.getAirQualityAqi() != null ? rec.getAirQualityAqi() : 0.0);
+            info.setTimestamp(rec.getTimestamp() != null 
+                ? rec.getTimestamp().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+                : "UNKNOWN");
+            resp.getReadings().add(info);
         }
         return resp;
     }

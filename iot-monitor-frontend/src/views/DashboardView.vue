@@ -179,11 +179,11 @@ async function fetchEarthquakes() {
 }
 
 async function fetchDashboardData() {
-  tempReadings.value = []
-  aqiReadings.value  = []
   const ids = sensorIds.value
   
   if (USE_MOCK) {
+    tempReadings.value = generateMockReadings('TEMPERATURE', 15)
+    aqiReadings.value  = generateMockReadings('AIR_QUALITY', 15)
     updateSensorStatus()
     currentTemp.value = (16 + Math.random() * 12).toFixed(1)
     currentAqi.value = (25 + Math.random() * 70).toFixed(0)
@@ -194,6 +194,13 @@ async function fetchDashboardData() {
     }))
   } else {
     try {
+      const history = await SoapService.getHistoricalReadings({
+        departmentCode: selectedDepartment.value.code,
+        limit: 20
+      })
+      tempReadings.value = history.map(h => ({ value: h.temperature, timestamp: h.timestamp }))
+      aqiReadings.value = history.map(h => ({ value: h.airQualityAqi, timestamp: h.timestamp }))
+
       const now = new Date().toISOString()
       const yesterday = new Date(Date.now() - 86400000).toISOString()
       recentAlerts.value = await SoapService.getAlerts({
@@ -224,39 +231,42 @@ function formatEqTime(timeString) {
 onMounted(() => {
   fetchEarthquakes()
  
-  // Polling every 5s for the active sensor readings
+  // Polling every 5s for both climatological variables in parallel
   pollTimer = setInterval(async () => {
     try {
-      const sensor = selectedSensor.value
-      if (!sensor) return
- 
+      const ids = sensorIds.value
+      const tempId = ids.find(id => id.endsWith('-TEMP'))
+      const aqiId = ids.find(id => id.endsWith('-AQI'))
+      if (!tempId || !aqiId) return
+
       if (USE_MOCK) {
         const now = new Date().toISOString()
-        const isTemp = sensor.endsWith('-TEMP')
-        if (isTemp) {
-          const val = 15 + Math.random() * 15
-          tempReadings.value.push({ value: val, timestamp: now })
-          currentTemp.value = val.toFixed(1)
-          if (tempReadings.value.length > 30) tempReadings.value.shift()
-        } else {
-          const val = 20 + Math.random() * 80
-          aqiReadings.value.push({ value: val, timestamp: now })
-          currentAqi.value = val.toFixed(0)
-          if (aqiReadings.value.length > 30) aqiReadings.value.shift()
-        }
+        const tVal = 15 + Math.random() * 15
+        tempReadings.value.push({ value: tVal, timestamp: now })
+        currentTemp.value = tVal.toFixed(1)
+        if (tempReadings.value.length > 30) tempReadings.value.shift()
+
+        const aVal = 20 + Math.random() * 80
+        aqiReadings.value.push({ value: aVal, timestamp: now })
+        currentAqi.value = aVal.toFixed(0)
+        if (aqiReadings.value.length > 30) aqiReadings.value.shift()
       } else {
-        const status = await SoapService.getDeviceStatus(sensor)
-        isConnected.value = true
         const now = new Date().toISOString()
-        if (status.sensorType === 'TEMPERATURE') {
-          tempReadings.value.push({ value: status.lastValue, timestamp: now })
-          currentTemp.value = status.lastValue?.toFixed(1)
-          if (tempReadings.value.length > 30) tempReadings.value.shift()
-        } else if (status.sensorType === 'AIR_QUALITY') {
-          aqiReadings.value.push({ value: status.lastValue, timestamp: now })
-          currentAqi.value = status.lastValue?.toFixed(0)
-          if (aqiReadings.value.length > 30) aqiReadings.value.shift()
-        }
+        const [statusTemp, statusAqi] = await Promise.all([
+          SoapService.getDeviceStatus(tempId),
+          SoapService.getDeviceStatus(aqiId)
+        ])
+        
+        isConnected.value = true
+
+        tempReadings.value.push({ value: statusTemp.lastValue, timestamp: now })
+        currentTemp.value = statusTemp.lastValue?.toFixed(1)
+        if (tempReadings.value.length > 30) tempReadings.value.shift()
+
+        aqiReadings.value.push({ value: statusAqi.lastValue, timestamp: now })
+        currentAqi.value = statusAqi.lastValue?.toFixed(0)
+        if (aqiReadings.value.length > 30) aqiReadings.value.shift()
+
         updateSensorStatus()
       }
     } catch {
@@ -292,11 +302,6 @@ watch(selectedDepartment, () => {
   selectedSensor.value = sensorIds.value[0]
   fetchDashboardData()
 }, { immediate: true })
-
-watch(selectedSensor, () => {
-  tempReadings.value = []
-  aqiReadings.value  = []
-})
 
 function resolveAlert(alertId) {
   const a = recentAlerts.value.find(a => a.alertId === alertId)

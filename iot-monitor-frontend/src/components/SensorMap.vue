@@ -88,45 +88,53 @@ function renderMarkers() {
     })
   }
 
-  // 2. Draw Weather/AQI Sensors
+  // 2. Draw Consolidated Regional Weather Station Marker
   if (props.sensors.length === 0) return
 
   // Recenter map to the selected region
   const first = props.sensors[0]
   map.setView([first.latitude, first.longitude], 10)
 
-  props.sensors.forEach((sensor, idx) => {
-    const status   = sensor.status || 'ACTIVE'
-    const color    = STATUS_COLORS[status] || '#10b981'
+  const tempSensor = props.sensors.find(s => s.sensorType === 'TEMPERATURE')
+  const aqiSensor = props.sensors.find(s => s.sensorType === 'AIR_QUALITY')
 
-    // Offset slightly if coords are identical to show both markers clearly
-    const offsetLat = idx === 0 ? 0.003 : -0.003
-    const offsetLng = idx === 0 ? -0.003 : 0.003
-    const lat = sensor.latitude + offsetLat
-    const lng = sensor.longitude + offsetLng
+  const tempVal = tempSensor && tempSensor.lastValue !== undefined ? tempSensor.lastValue.toFixed(1) + ' °C' : 'N/A'
+  const aqiVal = aqiSensor && aqiSensor.lastValue !== undefined ? aqiSensor.lastValue.toFixed(0) + ' AQI' : 'N/A'
 
-    const icon = L.divIcon({
-      className: '',
-      html: `<div style="
-        width:16px;height:16px;border-radius:50%;
-        background:${color};border:2px solid white;
-        box-shadow:0 0 10px ${color}"></div>`,
-      iconSize: [16, 16]
-    })
+  // Use a modern blue/teal marker for the station
+  const markerColor = '#3b82f6'
 
-    const sensorLabel = sensor.sensorType === 'TEMPERATURE' ? 'Temperatura' : 'Calidad de aire'
-
-    L.marker([lat, lng], { icon })
-      .addTo(markersLayer)
-      .bindPopup(`
-        <div style="font-family:Inter,sans-serif;font-size:13px;color:#1e293b;padding:4px">
-          <b style="color:#2563eb;font-size:14px">${sensor.sensorType === 'TEMPERATURE' ? 'Temperatura Climatológica' : 'Calidad del Aire (AQI)'}</b><br>
-          📍 Región: ${sensor.city}<br>
-          📊 Lectura actual: ${sensor.lastValue?.toFixed(1)} ${sensor.unit}<br>
-          ⏰ Actualizado: ${new Date(sensor.lastUpdated || Date.now()).toLocaleTimeString('es-PE')}
-        </div>
-      `)
+  const icon = L.divIcon({
+    className: '',
+    html: `<div style="
+      width:18px;height:18px;border-radius:50%;
+      background:${markerColor};border:2px solid white;
+      box-shadow:0 0 12px ${markerColor}"></div>`,
+    iconSize: [18, 18]
   })
+
+  const updatedTime = tempSensor?.lastUpdated || aqiSensor?.lastUpdated || new Date().toISOString()
+  let formattedTime = updatedTime
+  try {
+    formattedTime = new Date(updatedTime).toLocaleTimeString('es-PE')
+  } catch {
+    // fallback
+  }
+
+  L.marker([first.latitude, first.longitude], { icon })
+    .addTo(markersLayer)
+    .bindPopup(`
+      <div style="font-family:'Inter',sans-serif;font-size:12px;color:#1e293b;padding:6px;min-width:180px">
+        <b style="color:#1e3a8a;font-size:13px;display:block;margin-bottom:6px;border-bottom:1px solid #e2e8f0;padding-bottom:4px">
+          Estación Regional: ${first.city}
+        </b>
+        <div style="margin-bottom:4px">🌡️ <b>Temperatura:</b> ${tempVal}</div>
+        <div style="margin-bottom:4px">🍃 <b>Calidad de Aire:</b> ${aqiVal}</div>
+        <div style="margin-top:6px;font-size:10px;color:#64748b;border-top:1px solid #f1f5f9;padding-top:4px">
+          ⏰ Actualizado: ${formattedTime}
+        </div>
+      </div>
+    `)
 }
 
 watch(() => [props.sensors, props.earthquakes], () => {
