@@ -18,4 +18,11 @@ public class Prediction {
     private Double forecastTemperature;
     private String forecastCondition;
     private LocalDateTime generatedAt;
+
+    private String predictedEarthquakeEpicenter;
+    private Double predictedEarthquakeMagnitude;
+    private String predictedEarthquakeTimeFrame;
+    
+    @Column(length = 1000)
+    private String predictionJustification;
 }

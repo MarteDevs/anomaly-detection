@@ -1,7 +1,7 @@
 package com.iotmonitor.soap.ml;
 
-import com.iotmonitor.soap.model.SensorReading;
-import com.iotmonitor.soap.repository.SensorReadingRepository;
+import com.iotmonitor.soap.model.DepartmentWeatherRecord;
+import com.iotmonitor.soap.repository.DepartmentWeatherRecordRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -12,16 +12,29 @@ import java.util.List;
 @Service
 public class FeatureEngineeringService {
 
-    @Autowired private SensorReadingRepository readingRepo;
+    @Autowired private DepartmentWeatherRecordRepository recordRepo;
 
     public double[] extractFeatures(String deviceId, int lastN) {
-        List<SensorReading> readings = readingRepo
-            .findTop20ByDeviceIdOrderByTimestampDesc(deviceId);
+        String deptCode = "LIMA";
+        boolean isTemp = true;
+        if (deviceId != null && deviceId.startsWith("METEO-")) {
+            String[] parts = deviceId.split("-");
+            if (parts.length >= 3) {
+                deptCode = parts[1];
+                isTemp = parts[2].equalsIgnoreCase("TEMP");
+            }
+        }
 
-        if (readings.isEmpty()) return new double[8];
+        List<DepartmentWeatherRecord> records = recordRepo
+            .findRecentByDepartmentCode(deptCode, 20);
 
-        double[] values = readings.stream()
-            .mapToDouble(SensorReading::getValue).toArray();
+        if (records.isEmpty()) return new double[8];
+
+        final boolean isTempMetric = isTemp;
+        double[] values = records.stream()
+            .mapToDouble(r -> isTempMetric ? (r.getTemperature() != null ? r.getTemperature() : 0.0)
+                                           : (r.getAirQualityAqi() != null ? r.getAirQualityAqi() : 0.0))
+            .toArray();
 
         double mean = Arrays.stream(values).average().orElse(0.0);
         double std = calcStd(values, mean);
@@ -34,9 +47,9 @@ public class FeatureEngineeringService {
         return new double[]{values[0], mean, std, trend, hour, day, lag1, lag3};
     }
 
-    public double[][] buildTrainingMatrix(List<SensorReading> readings) {
-        return readings.stream()
-            .map(r -> extractFeatures(r.getDeviceId(), 20))
+    public double[][] buildTrainingMatrix(List<DepartmentWeatherRecord> records) {
+        return records.stream()
+            .map(r -> extractFeatures("METEO-" + r.getDepartmentCode() + "-TEMP", 20))
             .toArray(double[][]::new);
     }
 

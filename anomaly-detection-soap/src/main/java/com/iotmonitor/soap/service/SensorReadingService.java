@@ -3,11 +3,9 @@ package com.iotmonitor.soap.service;
 import com.iotmonitor.soap.ml.AnomalyDetectionModel;
 import com.iotmonitor.soap.ml.AnomalyResult;
 import com.iotmonitor.soap.model.Alert;
-import com.iotmonitor.soap.model.Device;
-import com.iotmonitor.soap.model.SensorReading;
+import com.iotmonitor.soap.model.DepartmentWeatherRecord;
 import com.iotmonitor.soap.repository.AlertRepository;
-import com.iotmonitor.soap.repository.DeviceRepository;
-import com.iotmonitor.soap.repository.SensorReadingRepository;
+import com.iotmonitor.soap.repository.DepartmentWeatherRecordRepository;
 import com.iotmonitor.soap.ws.SendReadingRequest;
 import com.iotmonitor.soap.ws.SendReadingResponse;
 import lombok.extern.slf4j.Slf4j;
@@ -20,44 +18,44 @@ import java.time.LocalDateTime;
 @Slf4j
 public class SensorReadingService {
 
-    @Autowired private SensorReadingRepository readingRepo;
-    @Autowired private DeviceRepository deviceRepo;
+    @Autowired private DepartmentWeatherRecordRepository recordRepo;
     @Autowired private AlertRepository alertRepo;
     @Autowired private AnomalyDetectionModel anomalyModel;
 
     public SendReadingResponse processReading(SendReadingRequest req) {
-        // Auto-register device
-        deviceRepo.findByName(req.getDeviceId()).orElseGet(() -> {
-            Device d = new Device();
-            d.setName(req.getDeviceId());
-            d.setCity(req.getCity());
-            d.setLatitude(req.getLatitude());
-            d.setLongitude(req.getLongitude());
-            d.setType(req.getSensorType());
-            d.setRegisteredAt(LocalDateTime.now());
-            return deviceRepo.save(d);
-        });
+        // Parse departmentCode
+        String deptCode = "LIMA";
+        boolean isTemp = true;
+        if (req.getDeviceId() != null && req.getDeviceId().startsWith("METEO-")) {
+            String[] parts = req.getDeviceId().split("-");
+            if (parts.length >= 3) {
+                deptCode = parts[1];
+                isTemp = parts[2].equalsIgnoreCase("TEMP");
+            }
+        }
 
-        // Save reading
-        SensorReading reading = new SensorReading();
-        reading.setDeviceId(req.getDeviceId());
-        reading.setSensorType(req.getSensorType());
-        reading.setValue(req.getValue());
-        reading.setUnit(req.getUnit());
-        reading.setCity(req.getCity());
-        reading.setLatitude(req.getLatitude());
-        reading.setLongitude(req.getLongitude());
-        reading.setTimestamp(LocalDateTime.now());
-        reading.setIsAnomaly(false);
-        reading.setAnomalyScore(0.0);
-        reading.setSeverity("NORMAL");
+        DepartmentWeatherRecord record = new DepartmentWeatherRecord();
+        record.setDepartmentCode(deptCode);
+        record.setDepartmentName(req.getCity());
+        record.setLatitude(req.getLatitude());
+        record.setLongitude(req.getLongitude());
+        record.setTimestamp(LocalDateTime.now());
+        record.setIsAnomaly(false);
+        record.setAnomalyScore(0.0);
+        record.setSeverity("NORMAL");
+
+        if (isTemp) {
+            record.setTemperature(req.getValue());
+        } else {
+            record.setAirQualityAqi(req.getValue());
+        }
 
         // Run anomaly detection
         AnomalyResult anomaly = anomalyModel.predict(req.getDeviceId());
         if (anomaly.isAnomaly()) {
-            reading.setIsAnomaly(true);
-            reading.setAnomalyScore(anomaly.getScore());
-            reading.setSeverity(anomaly.getSeverity());
+            record.setIsAnomaly(true);
+            record.setAnomalyScore(anomaly.getScore());
+            record.setSeverity(anomaly.getSeverity());
 
             Alert alert = new Alert();
             alert.setDeviceId(req.getDeviceId());
@@ -70,7 +68,7 @@ public class SensorReadingService {
             alertRepo.save(alert);
         }
 
-        SensorReading saved = readingRepo.save(reading);
+        DepartmentWeatherRecord saved = recordRepo.save(record);
 
         SendReadingResponse resp = new SendReadingResponse();
         resp.setReadingId(saved.getId().toString());

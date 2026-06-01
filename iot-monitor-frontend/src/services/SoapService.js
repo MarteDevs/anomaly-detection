@@ -159,7 +159,11 @@ export const SoapService = {
       forecastTemperature:   getNumber(xml, 'forecastTemperature'),
       forecastCondition:     getText(xml, 'forecastCondition'),
       forecastHumidity:      getNumber(xml, 'forecastHumidity'),
-      generatedAt:           getText(xml, 'generatedAt')
+      generatedAt:           getText(xml, 'generatedAt'),
+      predictedEarthquakeEpicenter: getText(xml, 'predictedEarthquakeEpicenter'),
+      predictedEarthquakeMagnitude: getNumber(xml, 'predictedEarthquakeMagnitude'),
+      predictedEarthquakeTimeFrame: getText(xml, 'predictedEarthquakeTimeFrame'),
+      predictionJustification:      getText(xml, 'predictionJustification')
     }
   },
 

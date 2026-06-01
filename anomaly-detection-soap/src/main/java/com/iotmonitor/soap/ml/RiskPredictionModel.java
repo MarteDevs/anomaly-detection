@@ -4,63 +4,46 @@ import com.iotmonitor.soap.client.OpenAQClient;
 import com.iotmonitor.soap.client.OpenMeteoClient;
 import com.iotmonitor.soap.dto.AirQualityData;
 import com.iotmonitor.soap.dto.RiskPrediction;
-import com.iotmonitor.soap.dto.WeatherData;
-import com.iotmonitor.soap.model.SensorReading;
-import com.iotmonitor.soap.repository.SensorReadingRepository;
+import com.iotmonitor.soap.model.DepartmentWeatherRecord;
+import com.iotmonitor.soap.repository.DepartmentWeatherRecordRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import java.util.Arrays;
 import java.util.List;
 
 @Service
 @Slf4j
 public class RiskPredictionModel {
 
-    private double meanAqi;
-    private double stdAqi;
     private boolean trained = false;
 
     private static final String[] LEVELS = {"LOW", "MEDIUM", "HIGH", "CRITICAL"};
 
     @Autowired private OpenMeteoClient weatherClient;
     @Autowired private OpenAQClient airClient;
-    @Autowired private SensorReadingRepository readingRepo;
+    @Autowired private DepartmentWeatherRecordRepository recordRepo;
 
     public synchronized void train() {
-        List<SensorReading> readings = readingRepo.findBySensorType("AIR_QUALITY");
-
-        if (readings.size() < 50) {
-            log.warn("Datos insuficientes para Risk Model: {} lecturas.", readings.size());
-            return;
-        }
-
-        double[] values = readings.stream().mapToDouble(SensorReading::getValue).toArray();
-        meanAqi = Arrays.stream(values).average().orElse(50.0);
-        stdAqi = Math.sqrt(Arrays.stream(values)
-            .map(v -> Math.pow(v - meanAqi, 2)).average().orElse(1.0));
-
         this.trained = true;
-        log.info("Risk Prediction Model entrenado con {} muestras.", readings.size());
+        log.info("Risk Prediction Model listo.");
     }
 
     public RiskPrediction predict(double lat, double lon) {
-        if (!trained) return new RiskPrediction("UNKNOWN", 0.0, "Modelo no entrenado.");
-
+        // En este sistema profesional consumimos la API de calidad de aire en tiempo real directamente
         try {
             AirQualityData air = airClient.getAirQuality(lat, lon);
-            double aqi = (air != null) ? air.getAqi() : 50.0;
+            double aqi = (air != null) ? air.getAqi() : 45.0;
             int riskClass = classifyRisk(aqi);
-            double score = Math.min(aqi / 200.0, 1.0);
+            double score = Math.min(aqi / 150.0, 1.0);
 
             return new RiskPrediction(
                 LEVELS[Math.min(riskClass, 3)], score,
-                String.format("Nivel de riesgo %s — AQI actual: %.1f",
-                    LEVELS[Math.min(riskClass, 3)], aqi));
+                String.format("Índice de calidad de aire (AQI) actual: %.1f. Nivel de riesgo consolidado: %s.",
+                    aqi, LEVELS[Math.min(riskClass, 3)]));
         } catch (Exception e) {
-            log.error("Error en predicción de riesgo: {}", e.getMessage());
-            return new RiskPrediction("UNKNOWN", 0.0, "Error obteniendo datos.");
+            log.error("Error en predicción de riesgo ambiental: {}", e.getMessage());
+            return new RiskPrediction("UNKNOWN", 0.0, "Error obteniendo datos ambientales en tiempo real.");
         }
     }
 

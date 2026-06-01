@@ -99,6 +99,11 @@ public class IotMonitorEndpoint {
         resp.setForecastCondition(result.getForecastCondition());
         resp.setForecastHumidity(result.getForecastHumidity());
         resp.setGeneratedAt(result.getGeneratedAt());
+        
+        resp.setPredictedEarthquakeEpicenter(result.getPredictedEarthquakeEpicenter());
+        resp.setPredictedEarthquakeMagnitude(result.getPredictedEarthquakeMagnitude());
+        resp.setPredictedEarthquakeTimeFrame(result.getPredictedEarthquakeTimeFrame());
+        resp.setPredictionJustification(result.getPredictionJustification());
         return resp;
     }
 

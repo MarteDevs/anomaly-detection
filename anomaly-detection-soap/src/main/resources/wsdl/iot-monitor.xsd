@@ -176,6 +176,10 @@
         <xs:element name="forecastCondition"     type="xs:string"/>
         <xs:element name="forecastHumidity"      type="xs:double"/>
         <xs:element name="generatedAt"           type="xs:string"/>
+        <xs:element name="predictedEarthquakeEpicenter" type="xs:string" minOccurs="0"/>
+        <xs:element name="predictedEarthquakeMagnitude" type="xs:double" minOccurs="0"/>
+        <xs:element name="predictedEarthquakeTimeFrame" type="xs:string" minOccurs="0"/>
+        <xs:element name="predictionJustification"      type="xs:string" minOccurs="0"/>
       </xs:sequence>
     </xs:complexType>
   </xs:element>

@@ -18,8 +18,8 @@ public class AlertService {
     @Autowired private AlertRepository alertRepo;
 
     public GetAlertsResponse getAlerts(GetAlertsRequest req) {
-        LocalDateTime from = LocalDateTime.parse(req.getFromDate());
-        LocalDateTime to = LocalDateTime.parse(req.getToDate());
+        LocalDateTime from = parseDateTime(req.getFromDate());
+        LocalDateTime to = parseDateTime(req.getToDate());
 
         List<Alert> alerts;
         if (req.getSeverity() != null && !req.getSeverity().isEmpty()) {
@@ -43,5 +43,20 @@ public class AlertService {
             resp.getAlerts().add(info);
         }
         return resp;
+    }
+
+    private LocalDateTime parseDateTime(String str) {
+        if (str == null || str.isEmpty()) {
+            return LocalDateTime.now();
+        }
+        try {
+            return LocalDateTime.parse(str);
+        } catch (Exception e) {
+            try {
+                return java.time.OffsetDateTime.parse(str).toLocalDateTime();
+            } catch (Exception ex) {
+                return LocalDateTime.now();
+            }
+        }
     }
 }

@@ -1,7 +1,7 @@
 package com.iotmonitor.soap.service;
 
-import com.iotmonitor.soap.model.SensorReading;
-import com.iotmonitor.soap.repository.SensorReadingRepository;
+import com.iotmonitor.soap.model.DepartmentWeatherRecord;
+import com.iotmonitor.soap.repository.DepartmentWeatherRecordRepository;
 import com.iotmonitor.soap.ws.CompareDevicesResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -12,18 +12,44 @@ import java.util.List;
 @Service
 public class ComparisonService {
 
-    @Autowired private SensorReadingRepository readingRepo;
+    @Autowired private DepartmentWeatherRecordRepository recordRepo;
 
     public CompareDevicesResponse compare(String deviceId1, String deviceId2) {
-        List<SensorReading> readings1 = readingRepo
-            .findTop100ByDeviceIdOrderByTimestampDesc(deviceId1);
-        List<SensorReading> readings2 = readingRepo
-            .findTop100ByDeviceIdOrderByTimestampDesc(deviceId2);
+        // Parse departmentCode and metric for both deviceIds
+        String deptCode1 = "LIMA";
+        boolean isTemp1 = true;
+        if (deviceId1 != null && deviceId1.startsWith("METEO-")) {
+            String[] parts = deviceId1.split("-");
+            if (parts.length >= 3) {
+                deptCode1 = parts[1];
+                isTemp1 = parts[2].equalsIgnoreCase("TEMP");
+            }
+        }
 
+        String deptCode2 = "AREQUIPA";
+        boolean isTemp2 = true;
+        if (deviceId2 != null && deviceId2.startsWith("METEO-")) {
+            String[] parts = deviceId2.split("-");
+            if (parts.length >= 3) {
+                deptCode2 = parts[1];
+                isTemp2 = parts[2].equalsIgnoreCase("TEMP");
+            }
+        }
+
+        List<DepartmentWeatherRecord> readings1 = recordRepo.findRecentByDepartmentCode(deptCode1, 100);
+        List<DepartmentWeatherRecord> readings2 = recordRepo.findRecentByDepartmentCode(deptCode2, 100);
+
+        final boolean isTempMetric1 = isTemp1;
         double[] vals1 = readings1.stream()
-            .mapToDouble(SensorReading::getValue).toArray();
+            .mapToDouble(r -> isTempMetric1 ? (r.getTemperature() != null ? r.getTemperature() : 0.0)
+                                           : (r.getAirQualityAqi() != null ? r.getAirQualityAqi() : 0.0))
+            .toArray();
+
+        final boolean isTempMetric2 = isTemp2;
         double[] vals2 = readings2.stream()
-            .mapToDouble(SensorReading::getValue).toArray();
+            .mapToDouble(r -> isTempMetric2 ? (r.getTemperature() != null ? r.getTemperature() : 0.0)
+                                           : (r.getAirQualityAqi() != null ? r.getAirQualityAqi() : 0.0))
+            .toArray();
 
         double mean1 = mean(vals1), std1 = std(vals1, mean1);
         double mean2 = mean(vals2), std2 = std(vals2, mean2);
@@ -46,13 +72,13 @@ public class ComparisonService {
                                            double corr, String d1, String d2) {
         StringBuilder sb = new StringBuilder();
         if (std1 <= std2) {
-            sb.append(String.format("%s es más estable (StdDev: %.2f vs %.2f). ", d1, std1, std2));
+            sb.append(String.format("%s presenta mayor estabilidad climatológica (StdDev: %.2f vs %.2f). ", d1, std1, std2));
         } else {
-            sb.append(String.format("%s es más estable (StdDev: %.2f vs %.2f). ", d2, std2, std1));
+            sb.append(String.format("%s presenta mayor estabilidad climatológica (StdDev: %.2f vs %.2f). ", d2, std2, std1));
         }
-        if (Math.abs(corr) > 0.7) sb.append("Los sensores están altamente correlacionados.");
-        else if (Math.abs(corr) > 0.3) sb.append("Correlación moderada entre sensores.");
-        else sb.append("Baja correlación — podrían medir fenómenos distintos.");
+        if (Math.abs(corr) > 0.7) sb.append("Las variables de ambas estaciones muestran alta correlación sincrónica.");
+        else if (Math.abs(corr) > 0.3) sb.append("Correlación moderada detectada.");
+        else sb.append("Baja o nula correlación climatológica.");
         return sb.toString();
     }
 

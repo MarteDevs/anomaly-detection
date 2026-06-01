@@ -28,11 +28,11 @@ graph TD
 
 ### Backend (`anomaly-detection-soap`):
 *   **Core**: Java 21, Spring Boot 4.0.6 (Spring Web Services, Spring Data JPA).
-*   **Base de Datos**: PostgreSQL (Persistencia de estaciones, lecturas, alertas y predicciones históricas).
+*   **Base de Datos**: MySQL (Persistencia de datos meteorológicos y de calidad de aire de departamentos, alertas y predicciones).
 *   **Machine Learning**:
-    *   *Isolation Forest (Smile Core)*: Detección de anomalías en lecturas del sensor.
+    *   *Desviación Estándar y Z-Score Departamental*: Detección de anomalías en lecturas segmentadas por departamento para evitar falsos positivos climatológicos.
     *   *LSTM (DeepLearning4J)*: Pronóstico y predicción de picos de contaminación.
-    *   *Regresiones y Redes Multivariables*: Cálculo de probabilidad sísmica e índices de riesgo ambiental.
+    *   *Regresiones y Análisis de Proximidad Sísmica (USGS)*: Cálculo de sismicidad geográfica regional mediante decaimiento por distancia (Haversine) y tiempo.
 *   **Generación de Reportes**: iTextPDF para exportar resúmenes climáticos consolidados en formato PDF estructurado en Base64.
 *   **Seguridad**: WS-Security (WSS4J) con token de usuario/contraseña para asegurar llamadas SOAP sensibles.
 
@@ -51,20 +51,20 @@ graph TD
 ### Requisitos Previos:
 *   Java JDK 21+ instalado.
 *   Node.js 18+ y npm instalados.
-*   PostgreSQL 15+ corriendo localmente.
+*   MySQL 8.0+ corriendo localmente en el puerto 3306.
 
 ---
 
 ### Paso 1: Configurar la Base de Datos
-1. Crea una base de datos en PostgreSQL llamada `iot_monitor_db`.
-2. Edita las credenciales en el archivo de configuración del backend:
+1. El backend creará automáticamente la base de datos `iot_monitor_db` al arrancar si no existe, gracias a los parámetros de conexión.
+2. Si requieres cambiar las credenciales, edita el archivo de configuración del backend:
    📂 `anomaly-detection-soap/src/main/resources/application.yml`
    ```yaml
    spring:
      datasource:
-       url: jdbc:postgresql://localhost:5432/iot_monitor_db
-       username: TU_USUARIO_POSTGRES
-       password: TU_PASSWORD_POSTGRES
+       url: jdbc:mysql://localhost:3306/iot_monitor_db?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+       username: root
+       password: marte
    ```
 
 ### Paso 2: Ejecutar el Backend (SOAP)
@@ -116,9 +116,10 @@ graph TD
 *   Gráficos climáticos en tiempo real y listado de alertas de anomalías del sistema.
 
 ### 3. Predicciones Científicas
-*   Cálculo interactivo del **Nivel de Riesgo Ambiental** consolidado (Bajo, Medio, Alto, Crítico) estimado en base a regresión multivariable.
+*   Análisis interactivo del **Nivel de Riesgo Ambiental** consolidado (Bajo, Medio, Alto, Crítico) estimado en base a regresión multivariable de calidad del aire y clima locales.
 *   Predicción de picos de contaminación del aire mediante redes recurrentes LSTM.
-*   Probabilidad de sismos en el departamento seleccionado calculado sobre la tasa de eventos en un radio geográfico de 30 días.
+*   **Probabilidad de Sismo Localizada**: Estimación de probabilidad de sismos por departamento basada en la proximidad (distancia Haversine) de eventos históricos y recientes ponderados por su magnitud y recencia (decaimiento temporal).
+*   **Pronóstico Sísmico Nacional**: Identificación en tiempo real del epicentro probable y la magnitud del próximo sismo perceptible a nivel país, justificado por la concentración de micro-sismos en fallas activas registradas por la USGS.
 
 ### 4. Análisis Sismológico Histórico (Sección Sismicidad)
 *   **Filtro por Años (2020 a 2026)** y magnitudes mínimas configurables.

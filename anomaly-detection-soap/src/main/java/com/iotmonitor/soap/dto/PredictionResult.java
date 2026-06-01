@@ -15,4 +15,9 @@ public class PredictionResult {
     private String forecastCondition;
     private double forecastHumidity;
     private String generatedAt;
+
+    private String predictedEarthquakeEpicenter;
+    private double predictedEarthquakeMagnitude;
+    private String predictedEarthquakeTimeFrame;
+    private String predictionJustification;
 }

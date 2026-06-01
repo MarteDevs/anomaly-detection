@@ -22,14 +22,20 @@ public class PredictionOrchestrator {
     @Autowired private PredictionRepository predictionRepo;
 
     public PredictionResult predictAll(String city, double lat, double lon, int horizonHours) {
-        log.info("Orquestando predicciones para {} ({}, {}), horizonte: {}h",
+        log.info("Orquestando predicciones localizadas para {} ({}, {}), horizonte: {}h",
             city, lat, lon, horizonHours);
 
         RiskPrediction risk = riskModel.predict(lat, lon);
         PollutionPeak pollution = pollutionModel.predictPeak(lat, lon, horizonHours);
         double earthquakeProb = earthquakeModel.predictProbability(lat, lon);
         WeatherForecast weather = weatherModel.predict(lat, lon, horizonHours);
-        double anomalyProb = anomalyModel.isTrained() ? 0.3 : 0.0;
+        
+        // Calcular la anomalía al vuelo
+        AnomalyResult anomaly = anomalyModel.predict("METEO-" + city.toUpperCase().replace(" ", "") + "-TEMP");
+        double anomalyProb = anomaly.isAnomaly() ? anomaly.getScore() : 0.05;
+
+        // Calcular predicción sísmica nacional
+        EarthquakePredictionModel.NationalSeismicPrediction natEq = earthquakeModel.predictNational();
 
         PredictionResult result = new PredictionResult();
         result.setCity(city);
@@ -44,7 +50,13 @@ public class PredictionOrchestrator {
         result.setForecastHumidity(weather.getHumidity());
         result.setGeneratedAt(LocalDateTime.now()
             .format(DateTimeFormatter.ISO_LOCAL_DATE_TIME));
+        
+        result.setPredictedEarthquakeEpicenter(natEq.predictedEpicenter);
+        result.setPredictedEarthquakeMagnitude(natEq.predictedMagnitude);
+        result.setPredictedEarthquakeTimeFrame(natEq.predictedTimeFrame);
+        result.setPredictionJustification(natEq.predictionJustification);
 
+        // Persistir en base de datos
         Prediction entity = new Prediction();
         entity.setCity(city);
         entity.setRiskLevel(risk.getLevel());
@@ -56,6 +68,12 @@ public class PredictionOrchestrator {
         entity.setForecastTemperature(weather.getTemperature());
         entity.setForecastCondition(weather.getCondition());
         entity.setGeneratedAt(LocalDateTime.now());
+        
+        entity.setPredictedEarthquakeEpicenter(natEq.predictedEpicenter);
+        entity.setPredictedEarthquakeMagnitude(natEq.predictedMagnitude);
+        entity.setPredictedEarthquakeTimeFrame(natEq.predictedTimeFrame);
+        entity.setPredictionJustification(natEq.predictionJustification);
+        
         predictionRepo.save(entity);
 
         return result;
