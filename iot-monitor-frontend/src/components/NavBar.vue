@@ -20,7 +20,7 @@
     <div class="nav-links">
       <router-link to="/">
         <Radio :size="15" class="nav-icon" />
-        <span>Estaciones</span>
+        <span>Monitoreo</span>
       </router-link>
       <router-link to="/dashboard">
         <BarChart3 :size="15" class="nav-icon" />

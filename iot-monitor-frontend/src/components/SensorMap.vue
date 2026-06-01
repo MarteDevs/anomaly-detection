@@ -2,7 +2,7 @@
   <div class="map-container glass-panel">
     <div class="map-header">
       <Map :size="16" class="map-icon" />
-      <h3>Ubicación de Sensores y Sismicidad — {{ deptName }}</h3>
+      <h3>Monitoreo Regional y Sismicidad — {{ deptName }}</h3>
     </div>
     <div ref="mapRef" class="map"></div>
   </div>
@@ -120,10 +120,10 @@ function renderMarkers() {
       .addTo(markersLayer)
       .bindPopup(`
         <div style="font-family:Inter,sans-serif;font-size:13px;color:#1e293b;padding:4px">
-          <b>${sensor.deviceId}</b><br>
-          📍 Ciudad: ${sensor.city}<br>
-          ⚡ Estación: ${sensorLabel}<br>
-          📊 Lectura: ${sensor.lastValue?.toFixed(1)} ${sensor.unit}
+          <b style="color:#2563eb;font-size:14px">${sensor.sensorType === 'TEMPERATURE' ? 'Temperatura Climatológica' : 'Calidad del Aire (AQI)'}</b><br>
+          📍 Región: ${sensor.city}<br>
+          📊 Lectura actual: ${sensor.lastValue?.toFixed(1)} ${sensor.unit}<br>
+          ⏰ Actualizado: ${new Date(sensor.lastUpdated || Date.now()).toLocaleTimeString('es-PE')}
         </div>
       `)
   })

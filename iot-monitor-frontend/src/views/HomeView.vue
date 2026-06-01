@@ -14,7 +14,7 @@
             <div class="stat-icon-wrapper"><Radio :size="16" class="stat-icon blue" /></div>
             <div class="stat-info">
               <span class="stat-value">{{ sensors.length }}</span>
-              <span class="stat-label">Estaciones ({{ selectedDepartment.name }})</span>
+              <span class="stat-label">Variables ({{ selectedDepartment.name }})</span>
             </div>
           </div>
           <div class="stat">
@@ -39,12 +39,12 @@
       <div class="section-header">
         <div class="section-title-group">
           <Radio :size="18" class="icon-radio" />
-          <h2>Estaciones en Tiempo Real ({{ selectedDepartment.name }})</h2>
+          <h2>Monitoreo Climatológico en Tiempo Real ({{ selectedDepartment.name }})</h2>
         </div>
         <ConnectionStatus :connected="isConnected" />
       </div>
 
-      <LoadingSpinner v-if="loading" message="Consultando estaciones..." />
+      <LoadingSpinner v-if="loading" message="Consultando variables climatológicas..." />
       <ErrorMessage  v-else-if="error" :message="error" />
 
       <div v-else class="device-grid">

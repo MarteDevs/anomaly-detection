@@ -58,8 +58,8 @@ public class ReportService {
     );
 
     public GenerateReportResponse generateReport(GenerateReportRequest req) {
-        LocalDateTime from = LocalDateTime.parse(req.getFromDate(), DateTimeFormatter.ISO_DATE_TIME);
-        LocalDateTime to = LocalDateTime.parse(req.getToDate(), DateTimeFormatter.ISO_DATE_TIME);
+        LocalDateTime from = parseDateTime(req.getFromDate());
+        LocalDateTime to = parseDateTime(req.getToDate());
         String city = req.getCity();
 
         String deptCode = CITY_TO_CODE.getOrDefault(city, "LIMA");
@@ -148,7 +148,7 @@ public class ReportService {
             doc.add(new Paragraph(" "));
             PdfPTable table = new PdfPTable(4);
             table.setWidthPercentage(100);
-            String[] headers = {"Estacion", "Severidad", "Score", "Mensaje"};
+            String[] headers = {"Métrica", "Severidad", "Score", "Mensaje"};
             for (String h : headers) {
                 PdfPCell cell = new PdfPCell(new Phrase(h, headerFont));
                 cell.setBackgroundColor(BaseColor.LIGHT_GRAY);
@@ -156,7 +156,15 @@ public class ReportService {
             }
 
             for (Alert a : alerts) {
-                table.addCell(new Phrase(a.getDeviceId(), bodyFont));
+                String metricLabel = a.getDeviceId();
+                if (metricLabel != null) {
+                    if (metricLabel.endsWith("-TEMP")) {
+                        metricLabel = "Temperatura Climatológica";
+                    } else if (metricLabel.endsWith("-AQI")) {
+                        metricLabel = "Calidad del Aire (AQI)";
+                    }
+                }
+                table.addCell(new Phrase(metricLabel, bodyFont));
                 table.addCell(new Phrase(a.getSeverity(), bodyFont));
                 table.addCell(new Phrase(
                     String.format("%.3f", a.getAnomalyScore()), bodyFont));
@@ -167,5 +175,20 @@ public class ReportService {
 
         doc.close();
         return baos.toByteArray();
+    }
+
+    private LocalDateTime parseDateTime(String str) {
+        if (str == null || str.isEmpty()) {
+            return LocalDateTime.now();
+        }
+        try {
+            return LocalDateTime.parse(str);
+        } catch (Exception e) {
+            try {
+                return java.time.OffsetDateTime.parse(str).toLocalDateTime();
+            } catch (Exception ex) {
+                return LocalDateTime.now();
+            }
+        }
     }
 }

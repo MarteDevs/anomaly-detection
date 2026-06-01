@@ -4,7 +4,7 @@
       <FileText :size="24" class="header-icon" />
       <h1>Generar Reporte Meteorológico y Sísmico</h1>
     </div>
-    <p class="subtitle">El reporte consolida lecturas de sensores, anomalías climáticas detectadas por Isolation Forest y el historial sísmico de la región.</p>
+    <p class="subtitle">El reporte consolida variables climatológicas, anomalías climáticas detectadas por Isolation Forest y el historial sísmico de la región.</p>
 
     <div class="report-form glass-panel">
       <div class="form-group">
@@ -65,7 +65,7 @@
       </div>
       <ol>
         <li>Selecciona la región y el rango de fechas para el análisis.</li>
-        <li>El motor del backend compila todas las lecturas de sensores climáticos y sismicidad histórica en la base de datos PostgreSQL.</li>
+        <li>El motor del backend compila todas las variables climatológicas y la sismicidad histórica en la base de datos MySQL.</li>
         <li>Utilizando la librería <strong>iText</strong>, el servidor genera un documento PDF certificado y lo codifica en Base64.</li>
         <li>La respuesta viaja de forma segura encapsulada en el cuerpo XML de SOAP. El cliente frontend decodifica el Base64 y dispara la descarga en el navegador de manera inmediata.</li>
       </ol>
@@ -144,7 +144,7 @@ function downloadPdf(base64, name) {
   const url     = URL.createObjectURL(blob)
   const a       = document.createElement('a')
   a.href        = url
-  a.download    = name || 'reporte-iot.pdf'
+  a.download    = name || 'reporte-clima.pdf'
   a.click()
   URL.revokeObjectURL(url)
 }

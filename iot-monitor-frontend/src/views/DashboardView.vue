@@ -10,7 +10,7 @@
 
     <!-- KPIs -->
     <div class="kpi-grid">
-      <KpiCard label="Sensores Activos" :value="activeCount" :icon="Cpu" color="blue" />
+      <KpiCard label="Métricas de Control" :value="activeCount" :icon="Activity" color="blue" />
       <KpiCard label="Alertas Climatológicas" :value="alertCount" :icon="AlertTriangle" color="red"
                :sub="criticalCount + ' críticas hoy'" />
       <KpiCard :label="'Temperatura ' + selectedDepartment.name" :value="currentTemp+'°C'" :icon="Thermometer" color="green" />
@@ -20,10 +20,12 @@
     <!-- Sensor selector -->
     <div class="sensor-selector glass-panel">
       <div class="selector-inner">
-        <Cpu :size="16" class="select-icon" />
-        <label>Estación Meteorológica Monitoreada:</label>
+        <Activity :size="16" class="select-icon" />
+        <label>Variable de Monitoreo Climatológico:</label>
         <select v-model="selectedSensor">
-          <option v-for="s in sensorIds" :key="s" :value="s">{{ s }}</option>
+          <option v-for="s in sensorIds" :key="s" :value="s">
+            {{ s.endsWith('-TEMP') ? 'Temperatura Climatológica' : 'Calidad del Aire (AQI)' }}
+          </option>
         </select>
       </div>
     </div>

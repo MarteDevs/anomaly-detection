@@ -5,7 +5,7 @@
         <component :is="alertIcon" :size="18" class="alert-icon-svg" />
       </div>
       <div class="alert-info">
-        <div class="alert-device">{{ alert.deviceId }}</div>
+        <div class="alert-device">{{ friendlyDeviceName }}</div>
         <div class="alert-msg">{{ alert.message }}</div>
         <div class="alert-time">{{ formattedTime }}</div>
       </div>
@@ -35,6 +35,17 @@ const alertIcon = computed(() => ({
   LOW:      Info,
   NORMAL:   CheckCircle
 }[props.alert.severity] || Info))
+
+const friendlyDeviceName = computed(() => {
+  const id = props.alert.deviceId || ''
+  if (id.endsWith('-TEMP')) {
+    return `Temperatura Climatológica — ${props.alert.city}`
+  }
+  if (id.endsWith('-AQI')) {
+    return `Calidad del Aire (AQI) — ${props.alert.city}`
+  }
+  return id
+})
 
 const formattedTime = computed(() =>
   new Date(props.alert.timestamp).toLocaleString('es-PE'))
