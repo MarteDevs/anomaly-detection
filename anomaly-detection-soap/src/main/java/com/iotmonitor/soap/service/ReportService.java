@@ -1,5 +1,7 @@
 package com.iotmonitor.soap.service;
 
+import com.iotmonitor.soap.client.UsgsClient;
+import com.iotmonitor.soap.dto.EarthquakeData;
 import com.iotmonitor.soap.model.Alert;
 import com.iotmonitor.soap.model.DepartmentWeatherRecord;
 import com.iotmonitor.soap.repository.AlertRepository;
@@ -17,6 +19,7 @@ import org.springframework.stereotype.Service;
 import java.io.ByteArrayOutputStream;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
@@ -28,6 +31,7 @@ public class ReportService {
 
     @Autowired private DepartmentWeatherRecordRepository recordRepo;
     @Autowired private AlertRepository alertRepo;
+    @Autowired private UsgsClient usgsClient;
 
     private static final Map<String, String> CITY_TO_CODE = Map.ofEntries(
         Map.entry("Amazonas", "AMAZONAS"),
@@ -101,9 +105,32 @@ public class ReportService {
         PdfWriter.getInstance(doc, baos);
         doc.open();
 
+        // Coordinates check to filter earthquakes
+        double deptLat = -9.19;
+        double deptLon = -75.0152;
+        if (!readings.isEmpty()) {
+            deptLat = readings.get(0).getLatitude() != null ? readings.get(0).getLatitude() : -9.19;
+            deptLon = readings.get(0).getLongitude() != null ? readings.get(0).getLongitude() : -75.0152;
+        }
+
+        // Fetch and filter regional earthquakes within 300 km during the period
+        List<EarthquakeData> localEqs = new ArrayList<>();
+        try {
+            List<EarthquakeData> earthquakes = usgsClient.getLast30Days();
+            for (EarthquakeData eq : earthquakes) {
+                double dist = haversineDistance(deptLat, deptLon, eq.getLatitude(), eq.getLongitude());
+                boolean inTimeRange = !eq.getTime().isBefore(from) && !eq.getTime().isAfter(to);
+                if (dist <= 300 && inTimeRange) {
+                    localEqs.add(eq);
+                }
+            }
+        } catch (Exception e) {
+            log.error("Error fetching or filtering USGS data for report: {}", e.getMessage());
+        }
+
         // 1. Header Title Block
         Font titleFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 18, new BaseColor(30, 41, 59));
-        Paragraph titlePara = new Paragraph("SISMOCLIMA PERÚ — REPORTE AMBIENTAL REGIONAL", titleFont);
+        Paragraph titlePara = new Paragraph("SISMOCLIMA PERÚ — REPORTE INTEGRAL REGIONAL", titleFont);
         doc.add(titlePara);
 
         // Slate blue divider line
@@ -135,13 +162,14 @@ public class ReportService {
         cell2.addElement(new Paragraph("PERIODO DE ANÁLISIS:", metaLabelFont));
         cell2.addElement(new Paragraph(from.format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")) + 
             " a " + to.format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")), metaValueFont));
-        cell2.addElement(new Paragraph(String.format("Registros: %d | Alertas: %d", readings.size(), alerts.size()), metaValueFont));
+        cell2.addElement(new Paragraph(String.format("Registros: %d | Alertas: %d | Sismos Locales: %d", 
+            readings.size(), alerts.size(), localEqs.size()), metaValueFont));
         metaTable.addCell(cell2);
 
         doc.add(metaTable);
         doc.add(new Paragraph(" "));
 
-        // 3. Dynamic Executive Summary Callout Box
+        // 3. Dynamic Executive Summary Callout Box (Including seismology summary)
         if (!readings.isEmpty()) {
             PdfPTable summaryBox = new PdfPTable(1);
             summaryBox.setWidthPercentage(100);
@@ -158,9 +186,9 @@ public class ReportService {
             Font summaryTitleFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 11, new BaseColor(31, 41, 55));
             Font summaryTextFont = FontFactory.getFont(FontFactory.HELVETICA_OBLIQUE, 9, new BaseColor(55, 65, 81));
 
-            summaryCell.addElement(new Paragraph("SÍNTESIS EJECUTIVA DE DIAGNÓSTICO METEOROLÓGICO Y AMBIENTAL", summaryTitleFont));
+            summaryCell.addElement(new Paragraph("SÍNTESIS EJECUTIVA DE DIAGNÓSTICO METEOROLÓGICO Y SÍSMICO", summaryTitleFont));
             summaryCell.addElement(new Paragraph(" "));
-            summaryCell.addElement(new Paragraph(generateExecutiveSummary(city, readings, alerts), summaryTextFont));
+            summaryCell.addElement(new Paragraph(generateExecutiveSummaryWithSeismology(city, readings, alerts, localEqs), summaryTextFont));
             summaryBox.addCell(summaryCell);
 
             doc.add(summaryBox);
@@ -243,9 +271,70 @@ public class ReportService {
             doc.add(new Paragraph(" "));
         }
 
-        // 5. Styled Alerts Table
+        // 5. Regional Seismicity Section
+        Font secHeaderFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 12, new BaseColor(30, 41, 59));
+        doc.add(new Paragraph("Actividad Sísmica Regional en el Periodo (Radio 300 km)", secHeaderFont));
+        doc.add(new Paragraph(" "));
+
+        if (localEqs.isEmpty()) {
+            Font italicFont = FontFactory.getFont(FontFactory.HELVETICA_OBLIQUE, 9, new BaseColor(107, 114, 128));
+            doc.add(new Paragraph("No se registraron eventos sísmicos significativos en un radio de 300 km de la estación regional durante el periodo analizado.", italicFont));
+            doc.add(new Paragraph(" "));
+        } else {
+            PdfPTable eqTable = new PdfPTable(4);
+            eqTable.setWidthPercentage(100);
+            try {
+                eqTable.setWidths(new float[]{0.8f, 0.8f, 2.2f, 1.2f});
+            } catch (Exception e) {
+                // ignore
+            }
+
+            Font tableHeaderFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 9, BaseColor.WHITE);
+            Font tableBodyFont = FontFactory.getFont(FontFactory.HELVETICA, 8, new BaseColor(55, 65, 81));
+            BaseColor headerBg = new BaseColor(30, 41, 59);
+
+            String[] eqHeaders = {"Magnitud", "Distancia", "Lugar / Epicentro", "Fecha y Hora"};
+            for (String h : eqHeaders) {
+                PdfPCell cell = new PdfPCell(new Phrase(h, tableHeaderFont));
+                cell.setBackgroundColor(headerBg);
+                cell.setPadding(6f);
+                cell.setHorizontalAlignment(Element.ALIGN_LEFT);
+                eqTable.addCell(cell);
+            }
+
+            int rowIndex = 0;
+            for (EarthquakeData eq : localEqs) {
+                BaseColor rowColor = (rowIndex % 2 == 0) ? BaseColor.WHITE : new BaseColor(248, 250, 252);
+                double dist = haversineDistance(deptLat, deptLon, eq.getLatitude(), eq.getLongitude());
+
+                PdfPCell c1 = new PdfPCell(new Phrase(String.format("M %.1f", eq.getMagnitude()), tableBodyFont));
+                c1.setBackgroundColor(rowColor);
+                c1.setPadding(5f);
+                eqTable.addCell(c1);
+
+                PdfPCell c2 = new PdfPCell(new Phrase(String.format("%.0f km", dist), tableBodyFont));
+                c2.setBackgroundColor(rowColor);
+                c2.setPadding(5f);
+                eqTable.addCell(c2);
+
+                PdfPCell c3 = new PdfPCell(new Phrase(eq.getPlace(), tableBodyFont));
+                c3.setBackgroundColor(rowColor);
+                c3.setPadding(5f);
+                eqTable.addCell(c3);
+
+                PdfPCell c4 = new PdfPCell(new Phrase(eq.getTime().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")), tableBodyFont));
+                c4.setBackgroundColor(rowColor);
+                c4.setPadding(5f);
+                eqTable.addCell(c4);
+
+                rowIndex++;
+            }
+            doc.add(eqTable);
+            doc.add(new Paragraph(" "));
+        }
+
+        // 6. Styled Alerts Table
         if (!alerts.isEmpty()) {
-            Font secHeaderFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 12, new BaseColor(30, 41, 59));
             doc.add(new Paragraph("Alertas Climatológicas y Ambientales Registradas", secHeaderFont));
             doc.add(new Paragraph(" "));
 
@@ -312,7 +401,7 @@ public class ReportService {
         return baos.toByteArray();
     }
 
-    private String generateExecutiveSummary(String city, List<DepartmentWeatherRecord> readings, List<Alert> alerts) {
+    private String generateExecutiveSummaryWithSeismology(String city, List<DepartmentWeatherRecord> readings, List<Alert> alerts, List<EarthquakeData> earthquakes) {
         double[] temps = readings.stream()
             .mapToDouble(r -> r.getTemperature() != null ? r.getTemperature() : 0.0)
             .toArray();
@@ -339,6 +428,14 @@ public class ReportService {
 
         sb.append(String.format("La temperatura del aire registró una media de %.2f °C, con oscilaciones térmicas comprendidas entre los %.2f °C y %.2f °C. ", meanTemp, minTemp, maxTemp));
         sb.append(String.format("El material particulado y calidad del aire se situaron en un promedio de %.1f AQI, con un pico máximo transitorio de %.1f AQI. ", meanAqi, maxAqi));
+
+        // Incorporating seismology analysis into executive summary
+        if (earthquakes.isEmpty()) {
+            sb.append("El análisis sismológico instrumental en un radio de 300 km no reporta actividad sísmica perceptible en este lapso, lo que indica un estado de estabilidad cortical y tranquilidad tectónica temporal. ");
+        } else {
+            double maxMag = earthquakes.stream().mapToDouble(EarthquakeData::getMagnitude).max().orElse(0);
+            sb.append(String.format("El monitoreo geofísico registró %d eventos sísmicos en un radio de 300 km, con una magnitud máxima de M %.1f. Este comportamiento tectónico responde a reajustes normales en la placa continental. ", earthquakes.size(), maxMag));
+        }
 
         if (alerts.isEmpty()) {
             sb.append("El algoritmo de machine learning local (Isolation Forest) no registró desvíos significativos de temperatura o calidad del aire, confirmando un escenario ecológico balanceado y libre de riesgos para la salud pública.");
@@ -465,6 +562,17 @@ public class ReportService {
             log.error("Error writing chart image: {}", e.getMessage());
             return null;
         }
+    }
+
+    private double haversineDistance(double lat1, double lon1, double lat2, double lon2) {
+        double R = 6371; // Earth radius in km
+        double dLat = Math.toRadians(lat2 - lat1);
+        double dLon = Math.toRadians(lon2 - lon1);
+        double a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                   Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2)) *
+                   Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        double c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return R * c;
     }
 
     private String getAqiClass(double aqi) {
